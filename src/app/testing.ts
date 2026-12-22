@@ -24,7 +24,8 @@ import { provideZonelessChangeDetection, type Provider, type EnvironmentProvider
 import { provideRouter } from '@angular/router';
 
 import { ConsentApi } from './core/api/consent-api';
-import { MockConsentApi } from './core/api/mock-consent-api';
+import { MOCK_BEN_REG_ID, MOCK_CONSENT_ID, MOCK_OTP, MockConsentApi } from './core/api/mock-consent-api';
+import type { SessionService } from './core/session/session.service';
 
 /** A mock API that answers at once. */
 export function instantMockApi(): MockConsentApi {
@@ -38,4 +39,15 @@ export function testProviders(api: MockConsentApi = instantMockApi()): (Provider
   sessionStorage.clear();
   localStorage.setItem('consent-ui.lang', 'en');
   return [provideZonelessChangeDetection(), provideRouter([]), { provide: ConsentApi, useValue: api }];
+}
+
+/** Sends and verifies an OTP on the mock, then signs in as the beneficiary would. */
+export async function signInVerified(
+  api: MockConsentApi,
+  session: SessionService,
+  consentId: string = MOCK_CONSENT_ID,
+): Promise<void> {
+  const { challengeId, maskedPhone } = await api.sendOtp({ phone: '9876543210', consentId });
+  await api.verifyOtp(challengeId, MOCK_OTP);
+  session.signIn({ consentId, beneficiaryRegId: MOCK_BEN_REG_ID, challengeId, maskedPhone });
 }

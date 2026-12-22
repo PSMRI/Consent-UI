@@ -22,74 +22,54 @@
 
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
-import { MockConsentApi } from '@/core/api/mock-consent-api';
-import { ConsentStore } from '@/core/consent-store.service';
-import { I18nService } from '@/core/i18n/i18n.service';
+import { MOCK_CONSENT_ID } from '@/core/api/mock-consent-api';
 import { SessionService } from '@/core/session/session.service';
-import { instantMockApi, testProviders } from '@/testing';
+import { instantMockApi, signInVerified, testProviders } from '@/testing';
 
 import { ConsentDetailsPage } from './consent-details.page';
 
 describe('ConsentDetailsPage', () => {
   let fixture: ComponentFixture<ConsentDetailsPage>;
-  let api: MockConsentApi;
   let el: HTMLElement;
 
-  async function render(): Promise<void> {
+  beforeEach(async () => {
+    const api = instantMockApi();
+    TestBed.configureTestingModule({ imports: [ConsentDetailsPage], providers: testProviders(api) });
+    await signInVerified(api, TestBed.inject(SessionService));
+  });
+
+  async function open(consentId: string): Promise<void> {
     fixture = TestBed.createComponent(ConsentDetailsPage);
+    fixture.componentRef.setInput('consentId', consentId);
     el = fixture.nativeElement;
     await fixture.whenStable();
-    // The load starts in an effect; let it finish and render.
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
   }
 
-  function purpose(code: string): HTMLElement {
-    return el.querySelector<HTMLElement>(`[data-purpose=${code}]`)!;
-  }
-
-  beforeEach(async () => {
-    api = instantMockApi();
-    TestBed.configureTestingModule({ imports: [ConsentDetailsPage], providers: testProviders(api) });
-    TestBed.inject(SessionService).signIn('mock-session-token', 600);
-    await render();
+  it('shows the consent in full', async () => {
+    await open(MOCK_CONSENT_ID);
+    const text = el.textContent ?? '';
+    expect(text).toContain(MOCK_CONSENT_ID);
+    expect(text).toContain('Read out to you');
+    expect(text).toContain('English');
+    expect(text).toContain('First consent');
+    expect(text).toContain('HWC');
   });
 
-  it('shows who gave the consent and where', () => {
-    expect(el.textContent).toContain('CN-2026-000123');
-    expect(el.textContent).toContain('Primary Health Centre, Rampur');
+  it('shows each purpose as decided then and as it stands now, with Withdraw where allowed', async () => {
+    await open(MOCK_CONSENT_ID);
+    const research = el.querySelector<HTMLElement>('[data-purpose="RESEARCH"]')!;
+    expect(research.textContent).toContain('In this consent: You agreed');
+    expect(research.textContent).toContain('Withdrawn');
+    expect(research.querySelector('a')).toBeNull();
+    const reminders = el.querySelector<HTMLElement>('[data-purpose="SMS_REMINDERS"]')!;
+    expect(reminders.textContent).toContain('In this consent: You declined');
+    expect(reminders.querySelector('a')?.getAttribute('href')).toBe('/self/withdraw/SMS_REMINDERS');
   });
 
-  it('offers Withdraw only on active purposes that can be withdrawn', () => {
-    expect(purpose('ABHA_LINK').querySelector('a')?.textContent).toContain('Withdraw');
-    expect(purpose('TREATMENT').querySelector('a')).toBeNull();
-    expect(purpose('TREATMENT').textContent).toContain('Cannot be withdrawn');
-    expect(purpose('RESEARCH').querySelector('a')).toBeNull();
-    expect(purpose('RESEARCH').textContent).toContain('Withdrawn on');
-    expect(purpose('SCHEMES').textContent).toContain('Ended on');
-  });
-
-  it('reloads the texts in the new language', async () => {
-    const getRecord = spyOn(api, 'getRecord').and.callThrough();
-    TestBed.inject(I18nService).setLang('hi');
-    await render();
-    expect(getRecord).toHaveBeenCalledWith('mock-session-token', 'hi');
-    expect(el.textContent).toContain('प्राथमिक स्वास्थ्य केंद्र');
-  });
-
-  it('confirms a withdrawal with the purpose named in the current language', async () => {
-    const store = TestBed.inject(ConsentStore);
-    await store.withdraw({ purposeCode: 'FOLLOW_UP', reasonCode: null, reasonText: null, languageCode: 'en' });
-    TestBed.inject(I18nService).setLang('hi');
-    await render();
-    expect(el.querySelector('[role=status]')?.textContent).toContain('SMS और फ़ोन से रिमाइंडर');
-  });
-
-  it('shows an error with a retry when loading fails', async () => {
-    TestBed.inject(ConsentStore).clear();
-    spyOn(api, 'getRecord').and.rejectWith(new Error('boom'));
-    await render();
-    expect(el.querySelector('[role=alert]')?.textContent).toContain('Something went wrong');
-    expect(el.textContent).toContain('Try again');
+  it("says when the consent is not this patient's", async () => {
+    await open('CN-0000-1');
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('We could not find this consent');
   });
 });

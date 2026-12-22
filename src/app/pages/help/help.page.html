@@ -1,5 +1,5 @@
 <a
-  [routerLink]="session.isSignedIn() ? '/consent' : '/'"
+  [routerLink]="session.isSignedIn() ? '/self/consents' : '/self'"
   class="text-sm font-medium text-primary underline underline-offset-4"
 >
   ← {{ t('help.back') }}

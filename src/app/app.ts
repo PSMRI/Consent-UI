@@ -20,28 +20,14 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
-import { ConsentStore } from './core/consent-store.service';
-import { I18nService, UI_LANGUAGES } from './core/i18n/i18n.service';
-import { SessionService } from './core/session/session.service';
-
+/** The root: the patient pages bring their own layout through the routes. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
-  templateUrl: './app.html',
+  imports: [RouterOutlet],
+  template: '<router-outlet />',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {
-  protected readonly i18n = inject(I18nService);
-  protected readonly t = this.i18n.t;
-  protected readonly session = inject(SessionService);
-  private readonly store = inject(ConsentStore);
-  protected readonly languages = UI_LANGUAGES;
-
-  protected signOut(): void {
-    this.store.clear();
-    this.session.signOut('signedOut');
-  }
-}
+export class App {}

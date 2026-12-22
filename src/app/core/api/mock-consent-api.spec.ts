@@ -22,9 +22,12 @@
 
 import { ConsentApiError } from './consent.models';
 import {
+  MOCK_BEN_REG_ID,
+  MOCK_CONSENT_ID,
   MOCK_EXPIRED_OTP,
+  MOCK_NOT_LINKED_CONSENT_ID,
   MOCK_OTP,
-  MOCK_RATE_LIMITED_ID,
+  MOCK_RATE_LIMITED_MOBILE,
   MOCK_WRONG_OTP_TRIES,
   MockConsentApi,
 } from './mock-consent-api';
@@ -37,57 +40,105 @@ describe('MockConsentApi', () => {
     api.delayMs = 0;
   });
 
-  async function code(promise: Promise<unknown>): Promise<string> {
+  async function failure(promise: Promise<unknown>): Promise<ConsentApiError> {
     try {
       await promise;
-      return 'OK';
     } catch (e) {
-      return (e as ConsentApiError).code;
+      return e as ConsentApiError;
     }
+    throw new Error('expected a failure');
   }
 
-  async function signIn(): Promise<string> {
-    const { otpRef } = await api.sendOtp({ consentId: 'cn-9', mobileNumber: '9876543210', languageCode: 'en' });
-    return (await api.verifyOtp({ otpRef, otp: MOCK_OTP })).sessionToken;
+  async function verified(): Promise<string> {
+    const { challengeId } = await api.sendOtp({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
+    await api.verifyOtp(challengeId, MOCK_OTP);
+    return challengeId;
   }
 
-  it('signs in with the mock OTP and returns the record under the given Consent ID', async () => {
-    const token = await signIn();
-    const record = await api.getRecord(token, 'en');
-    expect(record.consentId).toBe('CN-9');
-    expect(record.purposes.length).toBeGreaterThan(0);
+  it('finds the SMS consent with its patient, and not unknown ones', async () => {
+    expect((await api.findConsent(MOCK_CONSENT_ID)).beneficiaryRegId).toBe(MOCK_BEN_REG_ID);
+    expect((await api.findConsent(MOCK_NOT_LINKED_CONSENT_ID)).beneficiaryRegId).toBeNull();
+    expect((await failure(api.findConsent('CN-0000'))).code).toBe('CONSENT_NOT_FOUND');
   });
 
-  it('counts wrong OTPs down, then locks', async () => {
-    const { otpRef } = await api.sendOtp({ consentId: 'CN-9', mobileNumber: '9876543210', languageCode: 'en' });
-    for (let left = MOCK_WRONG_OTP_TRIES - 1; left > 0; left--) {
-      await expectAsync(api.verifyOtp({ otpRef, otp: '111111' })).toBeRejectedWith(
-        new ConsentApiError('OTP_INVALID', left),
-      );
+  it('sends an OTP to a masked number, and rate-limits the demo number', async () => {
+    const challenge = await api.sendOtp({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
+    expect(challenge.maskedPhone).toBe('******3210');
+    expect(challenge.challengeId).toBeTruthy();
+    const limited = await failure(api.sendOtp({ phone: MOCK_RATE_LIMITED_MOBILE, consentId: MOCK_CONSENT_ID }));
+    expect(limited.code).toBe('TOO_MANY_REQUESTS');
+  });
+
+  it('counts down wrong OTPs, then locks', async () => {
+    const { challengeId } = await api.sendOtp({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
+    const first = await failure(api.verifyOtp(challengeId, '111111'));
+    expect(first.code).toBe('OTP_INVALID');
+    expect(first.attemptsLeft).toBe(MOCK_WRONG_OTP_TRIES - 1);
+    for (let i = 1; i < MOCK_WRONG_OTP_TRIES - 1; i++) {
+      await failure(api.verifyOtp(challengeId, '111111'));
     }
-    expect(await code(api.verifyOtp({ otpRef, otp: '111111' }))).toBe('TOO_MANY_ATTEMPTS');
-    expect(await code(api.verifyOtp({ otpRef, otp: MOCK_OTP }))).toBe('TOO_MANY_ATTEMPTS');
+    expect((await failure(api.verifyOtp(challengeId, '111111'))).code).toBe('TOO_MANY_ATTEMPTS');
+    expect((await failure(api.verifyOtp(challengeId, MOCK_OTP))).code).toBe('TOO_MANY_ATTEMPTS');
   });
 
-  it('can show the expired and rate-limited errors', async () => {
-    expect(await code(api.verifyOtp({ otpRef: 'r', otp: MOCK_EXPIRED_OTP }))).toBe('OTP_EXPIRED');
+  it('treats the demo expired OTP and an unknown challenge as expired', async () => {
+    const { challengeId } = await api.sendOtp({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
+    expect((await failure(api.verifyOtp(challengeId, MOCK_EXPIRED_OTP))).code).toBe('OTP_EXPIRED');
+    expect((await failure(api.verifyOtp('nope', MOCK_OTP))).code).toBe('OTP_EXPIRED');
+  });
+
+  it("gives the patient's purposes and three consents", async () => {
+    const consents = await api.getConsents(MOCK_BEN_REG_ID);
+    expect(consents.current.map((p) => p.purposeCode)).toEqual(['TREATMENT', 'ABHA_LINK', 'SMS_REMINDERS', 'RESEARCH']);
+    expect(consents.history.map((r) => r.consentId)).toContain(MOCK_CONSENT_ID);
+    expect(consents.history.length).toBe(3);
+    expect((await failure(api.getConsents(5))).code).toBe('CONSENT_NOT_FOUND');
+  });
+
+  it('withdraws a purpose with a verified OTP and the shown version', async () => {
+    const otpChallengeId = await verified();
+    const request = {
+      purposeCode: 'ABHA_LINK',
+      versionNo: 2,
+      reasonCode: null,
+      reasonText: null,
+      consentId: MOCK_CONSENT_ID,
+      otpChallengeId,
+    };
+    const after = await api.withdraw(MOCK_BEN_REG_ID, request);
+    expect(after.current.find((p) => p.purposeCode === 'ABHA_LINK')?.status).toBe('WITHDRAWN');
+    expect((await failure(api.withdraw(MOCK_BEN_REG_ID, { ...request, versionNo: 3 }))).code).toBe('ALREADY_WITHDRAWN');
+  });
+
+  it('refuses withdrawals without a verified OTP, of required purposes, or of a changed version', async () => {
+    const base = { reasonCode: null, reasonText: null, consentId: MOCK_CONSENT_ID };
+    const unverified = await api.sendOtp({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
     expect(
-      await code(api.sendOtp({ consentId: MOCK_RATE_LIMITED_ID, mobileNumber: '9876543210', languageCode: 'en' })),
-    ).toBe('TOO_MANY_REQUESTS');
-  });
-
-  it('withdraws a withdrawable purpose once, and refuses a required one', async () => {
-    const token = await signIn();
-    const request = { purposeCode: 'FOLLOW_UP', reasonCode: null, reasonText: null, languageCode: 'en' };
-    const result = await api.withdraw(token, request);
-    const followUp = result.record.purposes.find((p) => p.purposeCode === 'FOLLOW_UP');
-    expect(followUp?.status).toBe('WITHDRAWN');
-    expect(followUp?.withdrawnAt).toBeTruthy();
-    expect(await code(api.withdraw(token, request))).toBe('ALREADY_WITHDRAWN');
-    expect(await code(api.withdraw(token, { ...request, purposeCode: 'TREATMENT' }))).toBe('NOT_WITHDRAWABLE');
-  });
-
-  it('rejects a bad session token', async () => {
-    expect(await code(api.getRecord('nope', 'en'))).toBe('SESSION_EXPIRED');
+      (
+        await failure(
+          api.withdraw(MOCK_BEN_REG_ID, {
+            ...base,
+            purposeCode: 'SMS_REMINDERS',
+            versionNo: 1,
+            otpChallengeId: unverified.challengeId,
+          }),
+        )
+      ).code,
+    ).toBe('OTP_NOT_VERIFIED');
+    const otpChallengeId = await verified();
+    expect(
+      (
+        await failure(
+          api.withdraw(MOCK_BEN_REG_ID, { ...base, purposeCode: 'TREATMENT', versionNo: 1, otpChallengeId }),
+        )
+      ).code,
+    ).toBe('NOT_WITHDRAWABLE');
+    expect(
+      (
+        await failure(
+          api.withdraw(MOCK_BEN_REG_ID, { ...base, purposeCode: 'SMS_REMINDERS', versionNo: 9, otpChallengeId }),
+        )
+      ).code,
+    ).toBe('VERSION_CONFLICT');
   });
 });

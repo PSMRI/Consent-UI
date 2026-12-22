@@ -28,14 +28,17 @@ import { ZardButtonComponent } from '@common-ui/ui/button';
 import { ZardInputDirective } from '@common-ui/ui/input';
 
 import { ConsentApi } from '@/core/api/consent-api';
-import { toConsentApiError, type ConsentApiError } from '@/core/api/consent.models';
+import { ConsentApiError, toConsentApiError } from '@/core/api/consent.models';
 import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
-import { SessionService } from '@/core/session/session.service';
+import { RESEND_SECONDS, SessionService } from '@/core/session/session.service';
 import { AlertComponent } from '@/shared/alert.component';
 import { OTP_PATTERN } from '@/shared/forms';
 
-/** Second screen: the OTP sent by SMS. */
+/**
+ * Second screen: the OTP sent by SMS. Once it is verified, Consent-API gives the consent from the
+ * link and its patient, then all that patient's consents are shown.
+ */
 @Component({
   selector: 'app-otp-page',
   imports: [ReactiveFormsModule, ZardButtonComponent, ZardInputDirective, AlertComponent],
@@ -45,7 +48,7 @@ import { OTP_PATTERN } from '@/shared/forms';
 export class OtpPage {
   private readonly api = inject(ConsentApi);
   private readonly router = inject(Router);
-  private readonly session = inject(SessionService);
+  protected readonly session = inject(SessionService);
   private readonly store = inject(ConsentStore);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
@@ -57,7 +60,7 @@ export class OtpPage {
   protected readonly resending = signal(false);
   protected readonly resent = signal(false);
   protected readonly error = signal<ConsentApiError | null>(null);
-  /** Wrong tries are used up: only starting again helps. */
+  /** Wrong tries are used up: only a new OTP helps. */
   protected readonly locked = computed(() => this.error()?.code === 'TOO_MANY_ATTEMPTS');
 
   private readonly now = signal(Date.now());
@@ -82,10 +85,20 @@ export class OtpPage {
     this.error.set(null);
     this.resent.set(false);
     try {
-      const response = await this.api.verifyOtp({ otpRef: pending.otpRef, otp });
+      await this.api.verifyOtp(pending.challengeId, otp);
+      // Verified: now Consent-API gives the consent, and through it the patient.
+      const consent = await this.api.findConsent(pending.consentId);
+      if (!consent.beneficiaryRegId) {
+        throw new ConsentApiError('NOT_LINKED');
+      }
       this.store.clear();
-      this.session.signIn(response.sessionToken, response.expiresInSeconds);
-      await this.router.navigate(['/consent']);
+      this.session.signIn({
+        consentId: pending.consentId,
+        beneficiaryRegId: consent.beneficiaryRegId,
+        challengeId: pending.challengeId,
+        maskedPhone: pending.maskedPhone,
+      });
+      await this.router.navigate(['/self/consents']);
     } catch (e) {
       const error = toConsentApiError(e);
       this.error.set(error);
@@ -107,16 +120,14 @@ export class OtpPage {
     this.error.set(null);
     this.resent.set(false);
     try {
-      const response = await this.api.sendOtp({
-        consentId: pending.consentId,
-        mobileNumber: pending.mobileNumber,
-        languageCode: this.i18n.lang(),
-      });
+      const challenge = await this.api.sendOtp({ phone: pending.mobileNumber, consentId: pending.consentId });
       this.session.startOtp({
         ...pending,
-        otpRef: response.otpRef,
-        resendAt: Date.now() + response.resendAfterSeconds * 1000,
+        challengeId: challenge.challengeId,
+        maskedPhone: challenge.maskedPhone,
+        resendAt: Date.now() + RESEND_SECONDS * 1000,
       });
+      this.otp.enable();
       this.now.set(Date.now());
       this.otp.setValue('');
       this.resent.set(true);
@@ -127,9 +138,8 @@ export class OtpPage {
     }
   }
 
+  /** Back to the first screen, with the number filled in to correct it. */
   protected changeDetails(): void {
-    const consentId = this.session.pendingOtp()?.consentId;
-    this.session.clearOtp();
-    void this.router.navigate(['/'], { queryParams: consentId ? { id: consentId } : {} });
+    void this.router.navigate(['/self']);
   }
 }

@@ -25,10 +25,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { PurposeStatus } from '@/core/api/consent.models';
 import { I18nService } from '@/core/i18n/i18n.service';
 
+const MUTED = 'bg-muted text-muted-foreground border-border';
 const STYLES: Record<PurposeStatus, string> = {
-  ACTIVE: 'bg-success/10 text-success border-success/30',
-  WITHDRAWN: 'bg-muted text-muted-foreground border-border',
-  EXPIRED: 'bg-muted text-muted-foreground border-border',
+  GRANTED: 'bg-success/10 text-success border-success/30',
+  RECONSENT_REQUIRED: 'bg-warning/15 text-foreground border-warning/50',
+  DENIED: MUTED,
+  WITHDRAWN: MUTED,
+  EXPIRED: MUTED,
+  SUPERSEDED: MUTED,
 };
 
 @Component({

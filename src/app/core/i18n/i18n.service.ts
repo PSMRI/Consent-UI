@@ -26,6 +26,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 import type { ConsentErrorCode } from '../api/consent.models';
 
 import { EN, type StringKey, type Strings } from './strings.en';
+import { AS } from './strings.as';
 import { HI } from './strings.hi';
 
 export interface UiLanguage {
@@ -42,9 +43,10 @@ export interface UiLanguage {
 export const UI_LANGUAGES: UiLanguage[] = [
   { code: 'en', nativeName: 'English' },
   { code: 'hi', nativeName: 'हिन्दी' },
+  { code: 'as', nativeName: 'অসমীয়া' },
 ];
 
-const DICTIONARIES: Record<string, Strings> = { en: EN, hi: HI };
+const DICTIONARIES: Record<string, Strings> = { en: EN, hi: HI, as: AS };
 export const DEFAULT_LANGUAGE = 'en';
 export const LANGUAGE_STORAGE_KEY = 'consent-ui.lang';
 
@@ -82,6 +84,18 @@ export class I18nService {
   readonly t = (key: StringKey, params?: Record<string, string | number>): string => {
     const text = DICTIONARIES[this.current()]?.[key] ?? EN[key];
     return params ? text.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)) : text;
+  };
+
+  /** The text for `key` when the dictionary has it (e.g. a mode the server added later), else `fallback`. */
+  readonly optional = (key: string, fallback: string): string => (key in EN ? this.t(key as StringKey) : fallback);
+
+  /** A language's name in the chosen language, e.g. "Hindi" or "हिन्दी". */
+  readonly languageName = (code: string): string => {
+    try {
+      return new Intl.DisplayNames([this.current()], { type: 'language' }).of(code) ?? code;
+    } catch {
+      return code;
+    }
   };
 
   /** The message for an API error, with the tries left when there are some. */

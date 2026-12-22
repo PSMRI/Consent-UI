@@ -34,7 +34,7 @@ const environmentTemplate = fs.readFileSync(path.join(environmentFilesDirectory,
 });
 
 const defaultEnvValues = {
-  COMMON_API_BASE: '',
+  CONSENT_API_BASE: '',
   GRIEVANCE_OFFICER_NAME: 'Grievance Officer, PSMRI',
   GRIEVANCE_PHONE: '',
   GRIEVANCE_EMAIL: '',

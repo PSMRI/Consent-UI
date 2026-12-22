@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, inject, input, type OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -30,11 +30,14 @@ import { ZardInputDirective } from '@common-ui/ui/input';
 import { ConsentApi } from '@/core/api/consent-api';
 import { toConsentApiError, type ConsentErrorCode } from '@/core/api/consent.models';
 import { I18nService } from '@/core/i18n/i18n.service';
-import { SessionService } from '@/core/session/session.service';
+import { RESEND_SECONDS, SessionService } from '@/core/session/session.service';
 import { AlertComponent } from '@/shared/alert.component';
-import { CONSENT_ID_PATTERN, MOBILE_PATTERN, normalizeConsentId, normalizeMobile } from '@/shared/forms';
+import { MOBILE_PATTERN, normalizeMobile } from '@/shared/forms';
 
-/** First screen: Consent ID and mobile number, then an OTP is sent. */
+/**
+ * First screen: only the mobile number. The Consent ID comes from the SMS link and is not shown.
+ * Send OTP calls the OTP API straight away; the consent is looked up after the OTP is verified.
+ */
 @Component({
   selector: 'app-identify-page',
   imports: [ReactiveFormsModule, RouterLink, ZardButtonComponent, ZardInputDirective, AlertComponent],
@@ -48,46 +51,43 @@ export class IdentifyPage implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
 
-  /** `?id=` from a link, to fill in the Consent ID. */
-  readonly id = input<string>();
-
   protected readonly form = new FormGroup({
-    consentId: new FormControl('', { nonNullable: true }),
     mobileNumber: new FormControl('', { nonNullable: true }),
   });
-  protected readonly submitted = signal(false);
   protected readonly sending = signal(false);
   protected readonly error = signal<ConsentErrorCode | null>(null);
-  protected readonly consentIdInvalid = signal(false);
   protected readonly mobileInvalid = signal(false);
+  /** From the SMS link (or kept from the OTP screen); null when the page was opened without it. */
+  protected readonly consentId = signal<string | null>(null);
 
   ngOnInit(): void {
-    const id = this.id() ?? this.session.pendingOtp()?.consentId;
-    if (id) {
-      this.form.controls.consentId.setValue(normalizeConsentId(id));
+    // Back from "Change details" on the OTP screen, or from the SMS link.
+    const pending = this.session.pendingOtp();
+    this.consentId.set(pending?.consentId ?? this.session.linkConsentId());
+    if (pending) {
+      this.form.controls.mobileNumber.setValue(pending.mobileNumber);
     }
   }
 
   protected async submit(): Promise<void> {
-    this.submitted.set(true);
     this.error.set(null);
-    const consentId = normalizeConsentId(this.form.controls.consentId.value);
+    const consentId = this.consentId();
     const mobileNumber = normalizeMobile(this.form.controls.mobileNumber.value);
-    this.consentIdInvalid.set(!CONSENT_ID_PATTERN.test(consentId));
     this.mobileInvalid.set(!MOBILE_PATTERN.test(mobileNumber));
-    if (this.consentIdInvalid() || this.mobileInvalid() || this.sending()) {
+    if (!consentId || this.mobileInvalid() || this.sending()) {
       return;
     }
     this.sending.set(true);
     try {
-      const response = await this.api.sendOtp({ consentId, mobileNumber, languageCode: this.i18n.lang() });
+      const challenge = await this.api.sendOtp({ phone: mobileNumber, consentId });
       this.session.startOtp({
-        otpRef: response.otpRef,
+        challengeId: challenge.challengeId,
         consentId,
         mobileNumber,
-        resendAt: Date.now() + response.resendAfterSeconds * 1000,
+        maskedPhone: challenge.maskedPhone,
+        resendAt: Date.now() + RESEND_SECONDS * 1000,
       });
-      await this.router.navigate(['/otp']);
+      await this.router.navigate(['/self/otp']);
     } catch (e) {
       this.error.set(toConsentApiError(e).code);
     } finally {

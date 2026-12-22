@@ -23,9 +23,15 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { MOCK_OTP } from '@/core/api/mock-consent-api';
+import {
+  MOCK_BEN_REG_ID,
+  MOCK_CONSENT_ID,
+  MOCK_NOT_LINKED_CONSENT_ID,
+  MOCK_OTP,
+  type MockConsentApi,
+} from '@/core/api/mock-consent-api';
 import { SessionService } from '@/core/session/session.service';
-import { testProviders } from '@/testing';
+import { instantMockApi, testProviders } from '@/testing';
 
 import { OtpPage } from './otp.page';
 
@@ -35,15 +41,27 @@ describe('OtpPage', () => {
   let session: SessionService;
   let el: HTMLElement;
 
-  beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [OtpPage], providers: testProviders() });
+  let api: MockConsentApi;
+
+  async function setUp(consentId: string = MOCK_CONSENT_ID): Promise<void> {
+    api = instantMockApi();
+    TestBed.configureTestingModule({ imports: [OtpPage], providers: testProviders(api) });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     session = TestBed.inject(SessionService);
-    session.startOtp({ otpRef: 'r', consentId: 'CN-1', mobileNumber: '9876543210', resendAt: Date.now() + 30_000 });
+    const challenge = await api.sendOtp({ phone: '9876543210', consentId });
+    session.startOtp({
+      challengeId: challenge.challengeId,
+      consentId,
+      mobileNumber: '9876543210',
+      maskedPhone: challenge.maskedPhone,
+      resendAt: Date.now() + 30_000,
+    });
     fixture = TestBed.createComponent(OtpPage);
     el = fixture.nativeElement;
     await fixture.whenStable();
-  });
+  }
+
+  beforeEach(() => setUp());
 
   async function enter(otp: string): Promise<void> {
     const input = el.querySelector<HTMLInputElement>('#otp')!;
@@ -53,14 +71,18 @@ describe('OtpPage', () => {
     await fixture.whenStable();
   }
 
+  it('names the masked number the OTP went to', () => {
+    expect(el.textContent).toContain('We have sent an OTP by SMS to ******3210.');
+  });
+
   it('waits before offering a new OTP', () => {
     expect(el.textContent).toContain('You can ask for a new OTP in');
     expect(el.textContent).not.toContain('Send OTP again');
   });
 
-  it('asks for six digits', async () => {
+  it('asks for the digits of the OTP', async () => {
     await enter('12');
-    expect(el.textContent).toContain('Enter the 6-digit OTP.');
+    expect(el.textContent).toContain('Enter the OTP from the SMS.');
   });
 
   it('shows the tries left after a wrong OTP, then locks', async () => {
@@ -72,9 +94,36 @@ describe('OtpPage', () => {
     expect(el.querySelector<HTMLInputElement>('#otp')!.disabled).toBeTrue();
   });
 
-  it('signs in and opens the consent', async () => {
+  it('only after the OTP is verified, looks up the consent, signs in for its patient and opens all consents', async () => {
+    const find = spyOn(api, 'findConsent').and.callThrough();
+    await enter('111111');
+    expect(find).not.toHaveBeenCalled();
     await enter(MOCK_OTP);
-    expect(session.token()).toBeTruthy();
-    expect(navigate).toHaveBeenCalledWith(['/consent']);
+    expect(find).toHaveBeenCalledOnceWith(MOCK_CONSENT_ID);
+    expect(session.current()).toEqual(
+      jasmine.objectContaining({ consentId: MOCK_CONSENT_ID, beneficiaryRegId: MOCK_BEN_REG_ID }),
+    );
+    expect(navigate).toHaveBeenCalledWith(['/self/consents']);
+  });
+
+  it("says when, after the OTP, the link's consent is unknown or not linked, and stays signed out", async () => {
+    TestBed.resetTestingModule();
+    await setUp('CN-0000-1');
+    await enter(MOCK_OTP);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('We could not find this consent');
+    TestBed.resetTestingModule();
+    await setUp(MOCK_NOT_LINKED_CONSENT_ID);
+    await enter(MOCK_OTP);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('not linked to a patient record');
+    expect(session.current()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('goes back to change the details, keeping them filled in', () => {
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Change mobile number'))!
+      .click();
+    expect(navigate).toHaveBeenCalledWith(['/self']);
+    expect(session.pendingOtp()?.mobileNumber).toBe('9876543210');
   });
 });

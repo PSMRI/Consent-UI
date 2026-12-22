@@ -101,6 +101,28 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "proxy": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.proxy.ts"
+                }
+              ]
+            },
+            "uat-serve": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.test.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -116,6 +138,17 @@
             },
             "mock": {
               "buildTarget": "consent-ui:build:mock"
+            },
+            "local": {
+              "buildTarget": "consent-ui:build:proxy",
+              "proxyConfig": "proxy/local.mjs"
+            },
+            "dev": {
+              "buildTarget": "consent-ui:build:proxy",
+              "proxyConfig": "proxy/dev.mjs"
+            },
+            "test": {
+              "buildTarget": "consent-ui:build:uat-serve"
             }
           },
           "defaultConfiguration": "development"

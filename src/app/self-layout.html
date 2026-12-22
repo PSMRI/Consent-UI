@@ -1,7 +1,7 @@
 <div class="flex min-h-dvh flex-col">
   <header class="bg-primary text-primary-foreground">
     <div class="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-      <a routerLink="/" class="flex min-w-0 flex-1 items-center gap-3">
+      <a routerLink="/self" class="flex min-w-0 flex-1 items-center gap-3">
         <img src="images/piramal-swasthya.png" alt="" class="size-9 shrink-0 rounded bg-white p-0.5" />
         <span class="min-w-0">
           <span class="block truncate text-lg font-semibold leading-tight">{{ t('app.title') }}</span>
@@ -32,7 +32,7 @@
 
   <footer class="border-t bg-card">
     <div class="mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
-      <a routerLink="/help" class="font-medium text-primary underline underline-offset-4">{{ t('nav.help') }}</a>
+      <a routerLink="/self/help" class="font-medium text-primary underline underline-offset-4">{{ t('nav.help') }}</a>
       @if (session.isSignedIn()) {
         <button type="button" class="font-medium text-primary underline underline-offset-4" (click)="signOut()">
           {{ t('nav.signOut') }}

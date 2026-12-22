@@ -24,11 +24,20 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { testProviders } from '../../testing';
-import { SessionService } from './session.service';
+import { SESSION_MINUTES, SessionService } from './session.service';
 
 describe('SessionService', () => {
   let session: SessionService;
   let navigate: jasmine.Spy;
+  const pending = {
+    challengeId: 'c1',
+    consentId: 'CN-1',
+    beneficiaryRegId: 7,
+    mobileNumber: '9876543210',
+    maskedPhone: '******3210',
+    resendAt: 0,
+  };
+  const visit = { consentId: 'CN-1', beneficiaryRegId: 7, challengeId: 'c1', maskedPhone: '******3210' };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: testProviders() });
@@ -36,39 +45,41 @@ describe('SessionService', () => {
     session = TestBed.inject(SessionService);
   });
 
-  it('keeps the OTP step until sign-in, then the session', () => {
-    session.startOtp({ otpRef: 'r', consentId: 'CN-1', mobileNumber: '9876543210', resendAt: 0 });
-    expect(session.pendingOtp()?.otpRef).toBe('r');
-    session.signIn('tok', 60);
+  afterEach(() => jasmine.clock().uninstall());
+
+  it('keeps the OTP step until sign-in, then the verified visit', () => {
+    session.startOtp(pending);
+    expect(session.pendingOtp()?.challengeId).toBe('c1');
+    session.signIn(visit);
     expect(session.pendingOtp()).toBeNull();
-    expect(session.token()).toBe('tok');
-    expect(JSON.parse(sessionStorage.getItem('consent-ui.session') ?? '{}').token).toBe('tok');
+    expect(session.current()?.beneficiaryRegId).toBe(7);
+    expect(JSON.parse(sessionStorage.getItem('consent-ui.session') ?? '{}').challengeId).toBe('c1');
   });
 
-  it('gives no token once the session has expired', () => {
-    session.signIn('tok', -1);
-    expect(session.token()).toBeNull();
+  it(`ends the visit after ${SESSION_MINUTES} minutes`, () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 0, 1));
+    session.signIn(visit);
+    jasmine.clock().tick(SESSION_MINUTES * 60 * 1000 + 1);
+    expect(session.current()).toBeNull();
+    expect(session.signOutNotice()).toBe('expired');
+  });
+
+  it('starts over from an SMS link, keeping its Consent ID', () => {
+    session.signIn(visit);
+    session.openLink('CN-2');
+    expect(session.current()).toBeNull();
+    expect(session.linkConsentId()).toBe('CN-2');
+    expect(sessionStorage.getItem('consent-ui.linkConsentId')).toBe('"CN-2"');
   });
 
   it('signs out to the first screen with a notice', () => {
-    session.signIn('tok', 60);
+    session.signIn(visit);
     session.signOut('signedOut');
-    expect(session.token()).toBeNull();
+    expect(session.current()).toBeNull();
     expect(session.isSignedIn()).toBeFalse();
     expect(session.signOutNotice()).toBe('signedOut');
     expect(sessionStorage.getItem('consent-ui.session')).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/']);
-  });
-
-  it('signs out on its own when the session runs out', () => {
-    jasmine.clock().install();
-    try {
-      session.signIn('tok', 2);
-      jasmine.clock().tick(2001);
-      expect(session.signOutNotice()).toBe('expired');
-      expect(session.isSignedIn()).toBeFalse();
-    } finally {
-      jasmine.clock().uninstall();
-    }
+    expect(navigate).toHaveBeenCalledWith(['/self']);
   });
 });

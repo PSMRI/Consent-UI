@@ -28,24 +28,24 @@ import { SessionService } from './session.service';
 /** The OTP screen needs an OTP to have been asked for. */
 export const pendingOtpGuard: CanActivateFn = () => {
   const session = inject(SessionService);
-  return session.pendingOtp() ? true : inject(Router).createUrlTree(['/']);
+  return session.pendingOtp() ? true : inject(Router).createUrlTree(['/self']);
 };
 
 /** Consent screens need a live session. */
 export const signedInGuard: CanActivateFn = () => {
   const session = inject(SessionService);
-  if (session.token()) {
+  if (session.current()) {
     return true;
   }
   if (session.isSignedIn()) {
     // There was a session but it has run out.
     session.signOut('expired');
   }
-  return inject(Router).createUrlTree(['/']);
+  return inject(Router).createUrlTree(['/self']);
 };
 
-/** Someone already signed in goes straight to their consent. */
+/** Someone already signed in goes straight to their consents. */
 export const signedOutGuard: CanActivateFn = () => {
   const session = inject(SessionService);
-  return session.token() ? inject(Router).createUrlTree(['/consent']) : true;
+  return session.current() ? inject(Router).createUrlTree(['/self/consents']) : true;
 };

@@ -28,7 +28,7 @@
 
 export const environment = {
   production: true,
-  commonAPI: <%- COMMON_API_BASE %>,
+  consentAPI: <%- CONSENT_API_BASE %>,
   useMockApi: false,
   centralGrievance: {
     officerName: <%- GRIEVANCE_OFFICER_NAME %>,

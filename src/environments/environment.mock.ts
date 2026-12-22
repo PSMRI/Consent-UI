@@ -24,15 +24,11 @@
 
 export const environment = {
   production: false,
-  /** Base URL of Common-API, which serves the public consent endpoints (docs/api-contract.md). */
-  commonAPI: '',
+  /** Base URL of Consent-API (the service MMU and Admin-UI call for consents and OTPs), ending in a slash. */
+  consentAPI: '',
   /** Serve every call from the in-browser mock instead of the backend (no server needed). */
   useMockApi: true,
-  /**
-   * Shown on the Help page before the beneficiary signs in, when we do not yet
-   * know their project. After sign-in the project's own contact (set in
-   * Admin-UI > Consent Message > Grievance contact) is shown instead.
-   */
+  /** Grievance contact shown on the Help page. */
   centralGrievance: {
     officerName: 'Grievance Officer, PSMRI',
     phone: '',

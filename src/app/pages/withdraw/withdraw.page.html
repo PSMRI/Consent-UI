@@ -1,4 +1,4 @@
-<a routerLink="/consent" class="text-sm font-medium text-primary underline underline-offset-4"
+<a routerLink="/self/consents" class="text-sm font-medium text-primary underline underline-offset-4"
   >← {{ t('help.back') }}</a
 >
 <h1 class="mt-2 text-2xl font-semibold">{{ t('withdraw.heading') }}</h1>
@@ -11,9 +11,6 @@
   <section class="mt-4 rounded-xl border bg-card p-5 shadow-sm">
     <p class="text-sm text-muted-foreground">{{ t('withdraw.for') }}</p>
     <p class="mt-1 text-lg font-semibold">{{ p.name }}</p>
-    @if (p.description) {
-      <p class="mt-1 text-sm">{{ p.description }}</p>
-    }
   </section>
 
   @if (available()) {
@@ -66,13 +63,15 @@
         >
           {{ t('withdraw.confirm') }}
         </button>
-        <a z-button zType="outline" routerLink="/consent" class="h-11 w-full text-base">{{ t('withdraw.cancel') }}</a>
+        <a z-button zType="outline" routerLink="/self/consents" class="h-11 w-full text-base">{{
+          t('withdraw.cancel')
+        }}</a>
       </div>
     </form>
   } @else {
     <app-alert class="mt-4">{{ t('withdraw.notAvailable') }}</app-alert>
   }
-} @else if (store.record()) {
+} @else if (store.consents()) {
   <app-alert class="mt-4">{{ t('withdraw.notAvailable') }}</app-alert>
 } @else if (store.error(); as code) {
   <app-alert class="mt-4" tone="error">{{ i18n.error(code) }}</app-alert>

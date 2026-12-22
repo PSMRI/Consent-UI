@@ -36,7 +36,8 @@ describe('form helpers', () => {
   });
 
   it('normalizes and checks Consent IDs', () => {
-    expect(normalizeConsentId(' cn-2026 000123 ')).toBe('CN-2026000123');
+    expect(normalizeConsentId(' CN-2026 000123 ')).toBe('CN-2026000123');
+    expect(CONSENT_ID_PATTERN.test('3f2b9c1e-7d4a-4c2e-9b1a-0e5d6f7a8b9c')).toBeTrue();
     expect(CONSENT_ID_PATTERN.test('CN-2026-000123')).toBeTrue();
     expect(CONSENT_ID_PATTERN.test('CN')).toBeFalse();
     expect(CONSENT_ID_PATTERN.test('CN<script>')).toBeFalse();

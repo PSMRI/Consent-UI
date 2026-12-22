@@ -20,25 +20,21 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import type {
-  ConsentRecord,
-  SendOtpRequest,
-  SendOtpResponse,
-  VerifyOtpRequest,
-  VerifyOtpResponse,
-  WithdrawRequest,
-  WithdrawResponse,
-} from './consent.models';
+import type { ConsentRecord, OtpChallenge, PatientConsents, SendOtpRequest, WithdrawRequest } from './consent.models';
 
 /**
- * The public consent API. Provided as HttpConsentApi, or MockConsentApi when
- * environment.useMockApi is set (see app.config.ts). Every method rejects with
- * a ConsentApiError.
+ * The Consent-API calls this app makes. Provided as HttpConsentApi, or MockConsentApi
+ * when environment.useMockApi is set (see app.config.ts). Every method rejects with a
+ * ConsentApiError.
  */
 export abstract class ConsentApi {
-  abstract sendOtp(request: SendOtpRequest): Promise<SendOtpResponse>;
-  abstract verifyOtp(request: VerifyOtpRequest): Promise<VerifyOtpResponse>;
-  /** The signed-in beneficiary's consent, with texts in `languageCode`. */
-  abstract getRecord(sessionToken: string, languageCode: string): Promise<ConsentRecord>;
-  abstract withdraw(sessionToken: string, request: WithdrawRequest): Promise<WithdrawResponse>;
+  /** One consent by the Consent ID in the SMS; gives the patient's beneficiaryRegId. */
+  abstract findConsent(consentId: string): Promise<ConsentRecord>;
+  abstract sendOtp(request: SendOtpRequest): Promise<OtpChallenge>;
+  /** Resolves when the OTP is right; rejects with OTP_INVALID when it is not. */
+  abstract verifyOtp(challengeId: string, otp: string): Promise<void>;
+  /** The patient's purposes as they stand now and every consent they gave. */
+  abstract getConsents(beneficiaryRegId: number): Promise<PatientConsents>;
+  /** Withdraws one purpose; resolves to the patient's consents after it. */
+  abstract withdraw(beneficiaryRegId: number, request: WithdrawRequest): Promise<PatientConsents>;
 }

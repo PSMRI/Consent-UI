@@ -30,66 +30,111 @@ import { ConsentApi } from './consent-api';
 import {
   ConsentApiError,
   isConsentErrorCode,
+  type ConsentErrorCode,
   type ConsentRecord,
+  type OtpChallenge,
+  type PatientConsents,
   type SendOtpRequest,
-  type SendOtpResponse,
-  type VerifyOtpRequest,
-  type VerifyOtpResponse,
   type WithdrawRequest,
-  type WithdrawResponse,
 } from './consent.models';
 
-/** The envelope every AMRIT API wraps its answer in. */
+/** The envelope Consent-API wraps its answer in: { success, statusCode, message, data, error }. */
 interface AmritResponse<T> {
   data: T;
   statusCode: number;
-  errorMessage: string;
-  status: string;
+  success?: boolean;
+  message?: string;
+  error?: { code?: string } | null;
 }
 
-interface ErrorData {
-  errorCode?: unknown;
-  attemptsLeft?: unknown;
+export const CONSENT_API_PATH = 'consent/v1/';
+
+/** Consent-API reason codes, and the code this app shows for each. */
+const REASONS: Record<string, ConsentErrorCode> = {
+  OTP_MISMATCH: 'OTP_INVALID',
+  OTP_WRONG: 'OTP_INVALID',
+  OTP_ATTEMPTS_EXCEEDED: 'TOO_MANY_ATTEMPTS',
+  OTP_LOCKED: 'TOO_MANY_ATTEMPTS',
+  RATE_LIMITED: 'TOO_MANY_REQUESTS',
+  PRINCIPAL_NOT_FOUND: 'CONSENT_NOT_FOUND',
+  BENEFICIARY_NOT_FOUND: 'CONSENT_NOT_FOUND',
+  PURPOSE_NOT_WITHDRAWABLE: 'NOT_WITHDRAWABLE',
+  STALE_VERSION: 'VERSION_CONFLICT',
+};
+
+/** A new UUID for the Idempotency-Key header; randomUUID needs HTTPS or localhost. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export const CONSENT_API_PATH = 'consent/public/';
-
+/**
+ * Calls Consent-API: the endpoints the Admin-UI consent withdrawal screen and MMU's
+ * consent dialog use.
+ */
 @Injectable()
 export class HttpConsentApi extends ConsentApi {
   private readonly http = inject(HttpClient);
-  private readonly base = environment.commonAPI + CONSENT_API_PATH;
+  private readonly base = environment.consentAPI.replace(/\/*$/, '/') + CONSENT_API_PATH;
 
-  sendOtp(request: SendOtpRequest): Promise<SendOtpResponse> {
-    return this.post<SendOtpResponse>('otp/send', request);
-  }
-
-  verifyOtp(request: VerifyOtpRequest): Promise<VerifyOtpResponse> {
-    return this.post<VerifyOtpResponse>('otp/verify', request);
-  }
-
-  getRecord(sessionToken: string, languageCode: string): Promise<ConsentRecord> {
-    return this.call<ConsentRecord>(
-      this.http.get<AmritResponse<ConsentRecord>>(this.base + 'record', {
-        headers: this.auth(sessionToken),
-        params: { languageCode },
-      }),
+  findConsent(consentId: string): Promise<ConsentRecord> {
+    return this.call(
+      this.http.get<AmritResponse<ConsentRecord>>(this.base + `consents/${encodeURIComponent(consentId)}`),
     );
   }
 
-  withdraw(sessionToken: string, request: WithdrawRequest): Promise<WithdrawResponse> {
-    return this.post<WithdrawResponse>('withdraw', request, sessionToken);
-  }
-
-  private post<T>(path: string, body: unknown, sessionToken?: string): Promise<T> {
-    return this.call<T>(
-      this.http.post<AmritResponse<T>>(this.base + path, body, {
-        headers: sessionToken ? this.auth(sessionToken) : undefined,
-      }),
+  sendOtp(request: SendOtpRequest): Promise<OtpChallenge> {
+    return this.call(
+      this.http.post<AmritResponse<OtpChallenge>>(
+        this.base + 'otp/challenges',
+        { purpose: 'CONSENT', phone: request.phone, refId: request.consentId },
+        { headers: keyHeader() },
+      ),
     );
   }
 
-  private auth(sessionToken: string): HttpHeaders {
-    return new HttpHeaders({ Authorization: `Bearer ${sessionToken}` });
+  async verifyOtp(challengeId: string, otp: string): Promise<void> {
+    const result = await this.call(
+      this.http.post<AmritResponse<{ verified: boolean }>>(
+        this.base + `otp/challenges/${encodeURIComponent(challengeId)}/verify`,
+        { otp },
+      ),
+    );
+    if (!result?.verified) {
+      throw new ConsentApiError('OTP_INVALID');
+    }
+  }
+
+  getConsents(beneficiaryRegId: number): Promise<PatientConsents> {
+    return this.call(
+      this.http.get<AmritResponse<PatientConsents>>(this.base + `principals/${beneficiaryRegId}/consents`),
+    ).then(normalize);
+  }
+
+  withdraw(beneficiaryRegId: number, request: WithdrawRequest): Promise<PatientConsents> {
+    const remarks = [request.reasonCode, request.reasonText].filter(Boolean).join(': ');
+    return this.call(
+      this.http.post<AmritResponse<PatientConsents>>(
+        this.base + `principals/${beneficiaryRegId}/withdrawals`,
+        {
+          purposeCodes: [request.purposeCode],
+          versions: { [request.purposeCode]: request.versionNo },
+          reason: 'PATIENT_REQUEST',
+          remarks,
+          consentId: request.consentId,
+          withdrawnBy: 'BENEFICIARY',
+          verification: 'OTP',
+          otpChallengeId: request.otpChallengeId,
+        },
+        { headers: keyHeader() },
+      ),
+    ).then(normalize);
   }
 
   private async call<T>(request: Observable<AmritResponse<T>>): Promise<T> {
@@ -99,11 +144,20 @@ export class HttpConsentApi extends ConsentApi {
     } catch (error) {
       throw fromHttpError(error);
     }
-    if (response?.statusCode !== 200) {
-      throw fromErrorData(response?.data as ErrorData | undefined);
+    // Creating calls (OTP, withdrawal) may answer 201.
+    if (!response || response.success === false || response.statusCode < 200 || response.statusCode > 299) {
+      throw fromBody(response, response?.statusCode ?? 0);
     }
     return response.data;
   }
+}
+
+function keyHeader(): HttpHeaders {
+  return new HttpHeaders({ 'Idempotency-Key': newIdempotencyKey() });
+}
+
+function normalize(data: PatientConsents): PatientConsents {
+  return { ...data, current: data?.current ?? [], history: data?.history ?? [] };
 }
 
 function fromHttpError(error: unknown): ConsentApiError {
@@ -113,18 +167,35 @@ function fromHttpError(error: unknown): ConsentApiError {
   if (error.status === 0) {
     return new ConsentApiError('NETWORK');
   }
-  if (error.status === 401) {
-    return new ConsentApiError('SESSION_EXPIRED');
-  }
-  if (error.status === 429) {
-    return new ConsentApiError('TOO_MANY_REQUESTS');
-  }
-  // A 4xx can still carry the AMRIT envelope with an errorCode.
-  return fromErrorData((error.error as AmritResponse<ErrorData> | null)?.data);
+  return fromBody(error.error, error.status);
 }
 
-function fromErrorData(data: ErrorData | null | undefined): ConsentApiError {
-  const code = isConsentErrorCode(data?.errorCode) ? data.errorCode : 'UNKNOWN';
-  const attemptsLeft = typeof data?.attemptsLeft === 'number' ? data.attemptsLeft : null;
-  return new ConsentApiError(code, attemptsLeft);
+/** Consent-API sends { error: { code } }; the AMRIT envelope sends { data: { reason } }. */
+function fromBody(body: unknown, status: number): ConsentApiError {
+  const b = (body ?? {}) as {
+    error?: { code?: unknown; attemptsLeft?: unknown };
+    data?: { reason?: unknown; errorCode?: unknown; attemptsLeft?: unknown };
+  };
+  const reason = b.error?.code ?? b.data?.reason ?? b.data?.errorCode;
+  const attempts = b.data?.attemptsLeft ?? b.error?.attemptsLeft;
+  const attemptsLeft = typeof attempts === 'number' ? attempts : null;
+  if (typeof reason === 'string') {
+    const code = REASONS[reason] ?? (isConsentErrorCode(reason) ? reason : null);
+    if (code) {
+      return new ConsentApiError(code, attemptsLeft);
+    }
+  }
+  switch (status) {
+    case 401:
+    case 403:
+      return new ConsentApiError('SESSION_EXPIRED');
+    case 404:
+      return new ConsentApiError('CONSENT_NOT_FOUND');
+    case 409:
+      return new ConsentApiError('VERSION_CONFLICT');
+    case 429:
+      return new ConsentApiError('TOO_MANY_REQUESTS');
+    default:
+      return new ConsentApiError('UNKNOWN', attemptsLeft);
+  }
 }

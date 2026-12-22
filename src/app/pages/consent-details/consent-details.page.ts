@@ -20,84 +20,54 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, computed, effect, inject, type OnDestroy, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ZardButtonComponent } from '@common-ui/ui/button';
 
-import type { ConsentMessage, ConsentPurpose } from '@/core/api/consent.models';
 import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
-import type { StringKey } from '@/core/i18n/strings.en';
+import { SessionService } from '@/core/session/session.service';
 import { AlertComponent } from '@/shared/alert.component';
+import { ConsentText } from '@/shared/consent-text.service';
 import { StatusBadgeComponent } from '@/shared/status-badge.component';
 
-const MESSAGE_SECTIONS: { key: keyof Omit<ConsentMessage, 'audioUrl' | 'body'>; label: StringKey }[] = [
-  { key: 'dataItems', label: 'details.dataItems' },
-  { key: 'retention', label: 'details.retention' },
-  { key: 'recipients', label: 'details.recipients' },
-  { key: 'withdrawalInfo', label: 'details.withdrawalInfo' },
-];
-
-/** The signed-in beneficiary's consent: who gave it, each purpose, and withdraw buttons. */
+/** One consent in full: when, by whom and how it was given, what was decided, and each purpose now. */
 @Component({
   selector: 'app-consent-details-page',
   imports: [RouterLink, ZardButtonComponent, AlertComponent, StatusBadgeComponent],
   templateUrl: './consent-details.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ConsentDetailsPage implements OnDestroy {
+export class ConsentDetailsPage {
   protected readonly store = inject(ConsentStore);
+  protected readonly session = inject(SessionService);
+  protected readonly text = inject(ConsentText);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
 
-  protected readonly sections = computed(() => {
-    const message = this.store.record()?.message;
-    return message
-      ? MESSAGE_SECTIONS.filter((s) => message[s.key].trim()).map((s) => ({ ...s, text: message[s.key] }))
-      : [];
-  });
+  /** From the route, `consents/:consentId`. */
+  readonly consentId = input.required<string>();
 
-  /** The confirmation after withdrawing, with the purpose named in the current language. */
-  protected readonly withdrawn = computed(() => {
-    const done = this.store.lastWithdrawal();
-    if (!done) {
-      return null;
-    }
-    const name =
-      this.store.record()?.purposes.find((p) => p.purposeCode === done.purposeCode)?.name ?? done.purposeCode;
-    return this.t(done.smsSent ? 'details.withdrawn' : 'details.withdrawnNoSms', { name });
-  });
+  protected readonly record = computed(
+    () => this.store.history().find((r) => r.consentId === this.consentId()) ?? null,
+  );
+
+  /** Each purpose of this consent: what was decided then, and where it stands now. */
+  protected readonly purposes = computed(() =>
+    (this.record()?.purposes ?? []).map((decided) => ({
+      code: decided.purposeCode,
+      name: this.store.purposeName(decided.purposeCode),
+      decided: decided.status,
+      now: this.store.purpose(decided.purposeCode),
+    })),
+  );
 
   constructor() {
-    // Texts come from the server per language: reload when the language changes.
-    effect(() => {
-      const lang = this.i18n.lang();
-      untracked(() => void this.store.load(lang));
-    });
-  }
-
-  ngOnDestroy(): void {
-    // The confirmation is shown once, on the return from withdrawing.
-    this.store.lastWithdrawal.set(null);
+    void this.store.load();
   }
 
   protected retry(): void {
-    void this.store.load(this.i18n.lang(), true);
-  }
-
-  protected canWithdraw(purpose: ConsentPurpose): boolean {
-    return purpose.isWithdrawable && purpose.status === 'ACTIVE';
-  }
-
-  protected statusDate(purpose: ConsentPurpose): string {
-    switch (purpose.status) {
-      case 'WITHDRAWN':
-        return purpose.withdrawnAt ? this.t('purpose.withdrawnOn', { date: this.i18n.date(purpose.withdrawnAt) }) : '';
-      case 'EXPIRED':
-        return purpose.validUntil ? this.t('purpose.endedOn', { date: this.i18n.date(purpose.validUntil) }) : '';
-      default:
-        return purpose.validUntil ? this.t('purpose.validUntil', { date: this.i18n.date(purpose.validUntil) }) : '';
-    }
+    void this.store.load(true);
   }
 }

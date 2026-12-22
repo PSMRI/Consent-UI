@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -32,6 +32,7 @@ import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
 import type { StringKey } from '@/core/i18n/strings.en';
 import { AlertComponent } from '@/shared/alert.component';
+import { ConsentText } from '@/shared/consent-text.service';
 
 export const REASON_TEXT_MAX_LENGTH = 500;
 
@@ -45,10 +46,11 @@ export const REASON_TEXT_MAX_LENGTH = 500;
 export class WithdrawPage {
   private readonly router = inject(Router);
   protected readonly store = inject(ConsentStore);
+  private readonly text = inject(ConsentText);
   protected readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
 
-  /** From the route, `consent/withdraw/:purposeCode`. */
+  /** From the route, `withdraw/:purposeCode`. */
   readonly purposeCode = input.required<string>();
 
   protected readonly reasons: { code: WithdrawReason; label: StringKey }[] = WITHDRAW_REASONS.map((code) => ({
@@ -69,19 +71,11 @@ export class WithdrawPage {
   protected readonly submitting = signal(false);
   protected readonly error = signal<ConsentErrorCode | null>(null);
 
-  protected readonly purpose = computed(
-    () => this.store.record()?.purposes.find((p) => p.purposeCode === this.purposeCode()) ?? null,
-  );
-  protected readonly available = computed(() => {
-    const purpose = this.purpose();
-    return !!purpose && purpose.isWithdrawable && purpose.status === 'ACTIVE';
-  });
+  protected readonly purpose = computed(() => this.store.purpose(this.purposeCode()));
+  protected readonly available = computed(() => this.text.canWithdraw(this.purpose()));
 
   constructor() {
-    effect(() => {
-      const lang = this.i18n.lang();
-      untracked(() => void this.store.load(lang));
-    });
+    void this.store.load();
     this.reason.valueChanges.subscribe((value) => this.selectedReason.set(value));
   }
 
@@ -94,19 +88,14 @@ export class WithdrawPage {
     this.error.set(null);
     const reasonCode = this.reason.value;
     const reasonText = reasonCode === 'OTHER' ? this.reasonText.value.trim().slice(0, REASON_TEXT_MAX_LENGTH) : '';
-    const code = await this.store.withdraw({
-      purposeCode: purpose.purposeCode,
-      reasonCode,
-      reasonText: reasonText || null,
-      languageCode: this.i18n.lang(),
-    });
+    const code = await this.store.withdraw(purpose.purposeCode, reasonCode, reasonText || null);
     this.submitting.set(false);
     if (code === null) {
-      await this.router.navigate(['/consent']);
+      await this.router.navigate(['/self/consents']);
     } else if (code !== 'SESSION_EXPIRED') {
       this.error.set(code);
-      if (code === 'ALREADY_WITHDRAWN' || code === 'NOT_WITHDRAWABLE') {
-        void this.store.load(this.i18n.lang(), true);
+      if (code === 'ALREADY_WITHDRAWN' || code === 'NOT_WITHDRAWABLE' || code === 'VERSION_CONFLICT') {
+        void this.store.load(true);
       }
     }
   }

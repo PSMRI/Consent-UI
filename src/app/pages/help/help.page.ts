@@ -26,7 +26,6 @@ import { RouterLink } from '@angular/router';
 import { environment } from '@env/environment';
 
 import type { ConsentGrievance } from '@/core/api/consent.models';
-import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
 import type { StringKey } from '@/core/i18n/strings.en';
 import { SessionService } from '@/core/session/session.service';
@@ -47,13 +46,12 @@ const CONTACT_FIELDS: { key: keyof ConsentGrievance; label: StringKey }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HelpPage {
-  private readonly store = inject(ConsentStore);
   protected readonly session = inject(SessionService);
   protected readonly t = inject(I18nService).t;
 
-  /** The project's contact once signed in; the central one before that. */
+  /** The grievance contact set for this deployment. */
   protected readonly contact = computed(() => {
-    const grievance = (this.session.isSignedIn() && this.store.record()?.grievance) || environment.centralGrievance;
+    const grievance: ConsentGrievance = environment.centralGrievance;
     return CONTACT_FIELDS.filter((f) => grievance[f.key]?.trim()).map((f) => ({
       ...f,
       value: grievance[f.key].trim(),

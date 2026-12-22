@@ -23,7 +23,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { MockConsentApi } from '@/core/api/mock-consent-api';
+import { MOCK_CONSENT_ID, MOCK_RATE_LIMITED_MOBILE, MockConsentApi } from '@/core/api/mock-consent-api';
 import { SessionService } from '@/core/session/session.service';
 import { instantMockApi, testProviders } from '@/testing';
 
@@ -35,14 +35,12 @@ describe('IdentifyPage', () => {
   let navigate: jasmine.Spy;
   let el: HTMLElement;
 
-  async function setUp(id?: string): Promise<void> {
+  async function setUp(before?: () => void): Promise<void> {
     api = instantMockApi();
     TestBed.configureTestingModule({ imports: [IdentifyPage], providers: testProviders(api) });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    before?.();
     fixture = TestBed.createComponent(IdentifyPage);
-    if (id) {
-      fixture.componentRef.setInput('id', id);
-    }
     el = fixture.nativeElement;
     await fixture.whenStable();
   }
@@ -53,42 +51,69 @@ describe('IdentifyPage', () => {
     input.dispatchEvent(new Event('input'));
   }
 
+  function value(selector: string): string {
+    return el.querySelector<HTMLInputElement>(selector)!.value;
+  }
+
   async function submit(): Promise<void> {
     el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     await fixture.whenStable();
   }
 
-  it('fills the Consent ID from the link', async () => {
-    await setUp('cn-2026-1');
-    expect(el.querySelector<HTMLInputElement>('#consent-id')!.value).toBe('CN-2026-1');
+  const openLink = (id: string) => () => TestBed.inject(SessionService).openLink(id);
+
+  it('asks only for the mobile number; the Consent ID from the SMS link is not shown', async () => {
+    await setUp(openLink(MOCK_CONSENT_ID));
+    expect(el.querySelectorAll('input').length).toBe(1);
+    expect(value('#mobile')).toBe('');
+    expect(el.textContent).not.toContain(MOCK_CONSENT_ID);
   });
 
-  it('shows what is wrong and sends nothing', async () => {
+  it('without the SMS link, asks to open it and shows no form', async () => {
     await setUp();
-    const send = spyOn(api, 'sendOtp').and.callThrough();
-    type('#consent-id', 'x');
+    expect(el.querySelector('[data-need-link]')?.textContent).toContain('Open the link in the SMS');
+    expect(el.querySelector('form')).toBeNull();
+  });
+
+  it('fills the number back in after "Change details" on the OTP screen', async () => {
+    await setUp(() =>
+      TestBed.inject(SessionService).startOtp({
+        challengeId: 'c',
+        consentId: 'CN-2026-000201',
+        mobileNumber: '9876543210',
+        maskedPhone: '******3210',
+        resendAt: 0,
+      }),
+    );
+    expect(value('#mobile')).toBe('9876543210');
+  });
+
+  it('shows what is wrong and calls nothing', async () => {
+    await setUp(openLink(MOCK_CONSENT_ID));
+    const find = spyOn(api, 'findConsent').and.callThrough();
     type('#mobile', '12345');
     await submit();
-    expect(el.textContent).toContain('Enter the Consent ID as it is written in the SMS.');
     expect(el.textContent).toContain('Enter a 10-digit mobile number.');
-    expect(send).not.toHaveBeenCalled();
+    expect(find).not.toHaveBeenCalled();
   });
 
-  it('sends the OTP with clean values and moves to the OTP screen', async () => {
-    await setUp();
+  it('sends the OTP straight away, without looking up the consent, and moves to the OTP screen', async () => {
+    await setUp(openLink(MOCK_CONSENT_ID));
+    const find = spyOn(api, 'findConsent').and.callThrough();
     const send = spyOn(api, 'sendOtp').and.callThrough();
-    type('#consent-id', ' cn-2026-000123 ');
     type('#mobile', '+91 98765 43210');
     await submit();
-    expect(send).toHaveBeenCalledWith({ consentId: 'CN-2026-000123', mobileNumber: '9876543210', languageCode: 'en' });
-    expect(TestBed.inject(SessionService).pendingOtp()?.consentId).toBe('CN-2026-000123');
-    expect(navigate).toHaveBeenCalledWith(['/otp']);
+    expect(send).toHaveBeenCalledWith({ phone: '9876543210', consentId: MOCK_CONSENT_ID });
+    expect(find).not.toHaveBeenCalled();
+    const pending = TestBed.inject(SessionService).pendingOtp();
+    expect(pending?.consentId).toBe(MOCK_CONSENT_ID);
+    expect(pending?.maskedPhone).toBe('******3210');
+    expect(navigate).toHaveBeenCalledWith(['/self/otp']);
   });
 
   it('shows a rate-limit error from the server', async () => {
-    await setUp();
-    type('#consent-id', 'CN-LIMIT');
-    type('#mobile', '9876543210');
+    await setUp(openLink(MOCK_CONSENT_ID));
+    type('#mobile', MOCK_RATE_LIMITED_MOBILE);
     await submit();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('Too many requests');
     expect(navigate).not.toHaveBeenCalled();

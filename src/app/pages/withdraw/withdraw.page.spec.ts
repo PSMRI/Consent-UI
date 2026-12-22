@@ -23,9 +23,11 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { MockConsentApi } from '@/core/api/mock-consent-api';
+import { ConsentApiError } from '@/core/api/consent.models';
+import { MOCK_BEN_REG_ID, MOCK_CONSENT_ID, MockConsentApi } from '@/core/api/mock-consent-api';
+import { ConsentStore } from '@/core/consent-store.service';
 import { SessionService } from '@/core/session/session.service';
-import { instantMockApi, testProviders } from '@/testing';
+import { instantMockApi, signInVerified, testProviders } from '@/testing';
 
 import { WithdrawPage } from './withdraw.page';
 
@@ -44,15 +46,15 @@ describe('WithdrawPage', () => {
     await fixture.whenStable();
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     api = instantMockApi();
     TestBed.configureTestingModule({ imports: [WithdrawPage], providers: testProviders(api) });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    TestBed.inject(SessionService).signIn('mock-session-token', 600);
+    await signInVerified(api, TestBed.inject(SessionService));
   });
 
-  it('withdraws with the chosen reason and returns to the consent', async () => {
-    await open('FOLLOW_UP');
+  it('withdraws with the verified OTP, the shown version and the reason, then returns to the list', async () => {
+    await open('SMS_REMINDERS');
     const withdraw = spyOn(api, 'withdraw').and.callThrough();
     const other = Array.from(el.querySelectorAll('label')).find((l) => l.textContent?.includes('Another reason'));
     other!.querySelector('input')!.click();
@@ -62,13 +64,17 @@ describe('WithdrawPage', () => {
     text.dispatchEvent(new Event('input'));
     el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
     await fixture.whenStable();
-    expect(withdraw).toHaveBeenCalledWith('mock-session-token', {
-      purposeCode: 'FOLLOW_UP',
+    expect(withdraw).toHaveBeenCalledWith(MOCK_BEN_REG_ID, {
+      purposeCode: 'SMS_REMINDERS',
+      versionNo: 1,
       reasonCode: 'OTHER',
       reasonText: 'Too many messages',
-      languageCode: 'en',
+      consentId: MOCK_CONSENT_ID,
+      otpChallengeId: TestBed.inject(SessionService).current()!.challengeId,
     });
-    expect(navigate).toHaveBeenCalledWith(['/consent']);
+    expect(navigate).toHaveBeenCalledWith(['/self/consents']);
+    expect(TestBed.inject(ConsentStore).purpose('SMS_REMINDERS')?.status).toBe('WITHDRAWN');
+    expect(TestBed.inject(ConsentStore).lastWithdrawal()?.purposeCode).toBe('SMS_REMINDERS');
   });
 
   it('sends no reason text unless the reason is Other', async () => {
@@ -79,6 +85,15 @@ describe('WithdrawPage', () => {
     expect(withdraw.calls.mostRecent().args[1]).toEqual(
       jasmine.objectContaining({ reasonCode: null, reasonText: null }),
     );
+  });
+
+  it('shows a refusal from the server and stays', async () => {
+    await open('ABHA_LINK');
+    spyOn(api, 'withdraw').and.rejectWith(new ConsentApiError('OTP_NOT_VERIFIED'));
+    el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('Please sign in with a new OTP');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('does not offer to withdraw a required or already withdrawn purpose', async () => {
