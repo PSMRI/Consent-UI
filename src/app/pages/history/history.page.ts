@@ -23,7 +23,7 @@
 import { ChangeDetectionStrategy, Component, inject, type OnDestroy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@common-ui/ui/button';
+import { ButtonComponent } from '@/shared/ui/button.component';
 
 import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
@@ -39,7 +39,7 @@ import { StatusBadgeComponent } from '@/shared/status-badge.component';
  */
 @Component({
   selector: 'app-history-page',
-  imports: [RouterLink, ZardButtonComponent, AlertComponent, StatusBadgeComponent],
+  imports: [RouterLink, ButtonComponent, AlertComponent, StatusBadgeComponent],
   templateUrl: './history.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

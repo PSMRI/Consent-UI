@@ -24,8 +24,8 @@ import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from 
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@common-ui/ui/button';
-import { ZardInputDirective } from '@common-ui/ui/input';
+import { ButtonComponent } from '@/shared/ui/button.component';
+import { InputDirective } from '@/shared/ui/input.directive';
 
 import { ConsentApi } from '@/core/api/consent-api';
 import { toConsentApiError, type ConsentErrorCode } from '@/core/api/consent.models';
@@ -40,7 +40,7 @@ import { MOBILE_PATTERN, normalizeMobile } from '@/shared/forms';
  */
 @Component({
   selector: 'app-identify-page',
-  imports: [ReactiveFormsModule, RouterLink, ZardButtonComponent, ZardInputDirective, AlertComponent],
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputDirective, AlertComponent],
   templateUrl: './identify.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -24,8 +24,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { ZardButtonComponent } from '@common-ui/ui/button';
-import { ZardInputDirective } from '@common-ui/ui/input';
+import { ButtonComponent } from '@/shared/ui/button.component';
+import { InputDirective } from '@/shared/ui/input.directive';
 
 import { ConsentApi } from '@/core/api/consent-api';
 import { ConsentApiError, toConsentApiError } from '@/core/api/consent.models';
@@ -41,7 +41,7 @@ import { OTP_PATTERN } from '@/shared/forms';
  */
 @Component({
   selector: 'app-otp-page',
-  imports: [ReactiveFormsModule, ZardButtonComponent, ZardInputDirective, AlertComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputDirective, AlertComponent],
   templateUrl: './otp.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

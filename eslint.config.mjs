@@ -6,40 +6,27 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'coverage/', 'Common-UI/', 'node_modules/'],
+    ignores: ['dist/', 'coverage/', 'node_modules/'],
   },
   {
     files: ['**/*.ts'],
-    extends: [
-      eslint.configs.recommended,
-      ...tseslint.configs.recommended,
-      ...angular.configs.tsRecommended,
-      prettier,
-    ],
+    extends: [eslint.configs.recommended, ...tseslint.configs.recommended, ...angular.configs.tsRecommended, prettier],
     processor: angular.processInlineTemplates,
     rules: {
-      '@angular-eslint/directive-selector': [
-        'error',
-        { type: 'attribute', prefix: 'app', style: 'camelCase' },
-      ],
-      '@angular-eslint/component-selector': [
-        'error',
-        { type: 'element', prefix: 'app', style: 'kebab-case' },
-      ],
+      '@angular-eslint/directive-selector': ['error', { type: 'attribute', prefix: 'app', style: 'camelCase' }],
+      '@angular-eslint/component-selector': ['error', { type: 'element', prefix: 'app', style: 'kebab-case' }],
       // The codebase types unknown API payloads as `any` at the HTTP boundary
       // and narrows behind guards; keep this advisory rather than blocking.
       '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
-      ],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
   {
-    // Vendored ZardUI helper directives keep their upstream `z`/`zard`
-    // selector prefixes so they stay drop-in compatible with Common-UI.
-    files: ['src/app/shared/core/**/*.ts'],
+    // The button and input keep the `z-button` / `z-input` attribute selectors
+    // of the ZardUI components they replaced, so templates did not change.
+    files: ['src/app/shared/ui/**/*.ts'],
     rules: {
+      '@angular-eslint/component-selector': 'off',
       '@angular-eslint/directive-selector': 'off',
     },
   },

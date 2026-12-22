@@ -28,7 +28,6 @@ import {
 } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 
-import { provideZard } from '@common-ui/ui/provider';
 import { environment } from '@env/environment';
 
 import { routes } from './app.routes';
@@ -45,7 +44,6 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
-    provideZard(),
     provideHttpClient(),
     { provide: ConsentApi, useClass: environment.useMockApi ? MockConsentApi : HttpConsentApi },
   ],

@@ -15,7 +15,7 @@ Set `environment.consentAPI` to the Consent-API base URL. With `useMockApi` the 
 Requires Node 20.19+ (Angular 20).
 
 ```bash
-git clone --recurse-submodules https://github.com/PSMRI/Consent-UI.git
+git clone https://github.com/PSMRI/Consent-UI.git
 cd Consent-UI
 npm install --legacy-peer-deps
 cp src/environments/environment.mock.ts src/environments/environment.ts
@@ -35,14 +35,6 @@ Patients, from the SMS link, at http://localhost:4200/consent/CN-2026-000123:
 - A different OTP shows "wrong OTP" with tries left (3 tries); `000000` shows "OTP expired".
 - http://localhost:4200/consent/CN-2026-000999 shows "not linked to a patient record" after the OTP; an unknown Consent ID shows "could not find this consent". Opening http://localhost:4200/self without the link asks to open the SMS link.
 - Withdrawals last until you reload the page.
-
-### Shared UI (Common-UI submodule)
-
-Buttons and inputs come from [Common-UI](https://github.com/PSMRI/Common-UI) (`angular-zard-migration` branch), checked out at `Common-UI/` and imported as `@common-ui/*`. If you cloned without `--recurse-submodules`:
-
-```bash
-git submodule update --init --recursive
-```
 
 ## Environments
 
@@ -80,7 +72,7 @@ The SMS link `https://<host>/consent/<consentId>` works both ways the app can be
 
 Deployed like the other Angular 20 AMRIT UIs (Helpline104-UI-NEXT): no Maven, no WAR.
 
-1. Jenkins (`AMRIT-Deployment-Files/jenkins/Jenkinsfile_<env>`, `buildNextUIService`) clones this repo with submodules, sets the env vars of `environment.ci.ts.template` (`CONSENT_API_BASE = ${PROJECT_URL}/consent-api/` and the `GRIEVANCE_*` values; the pipeline stops if any is empty), and runs:
+1. Jenkins (`AMRIT-Deployment-Files/jenkins/Jenkinsfile_<env>`, `buildNextUIService`) clones this repo (it has no submodules), sets the env vars of `environment.ci.ts.template` (`CONSENT_API_BASE = ${PROJECT_URL}/consent-api/` and the `GRIEVANCE_*` values; the pipeline stops if any is empty), and runs:
    ```bash
    npm install --legacy-peer-deps
    npm run build-ci -- --base-href /consent/
@@ -101,7 +93,7 @@ Consent-API must allow these calls without an AMRIT staff login (send and verify
 
 ## How it is built
 
-- Angular 20, standalone components, signals, zoneless; Tailwind CSS 4; Common-UI (ZardUI).
+- Angular 20, standalone components, signals, zoneless; Tailwind CSS 4. No AMRIT login and no Common-UI: the button and input are in `src/app/shared/ui/`.
 - `src/app/core/api/`: `ConsentApi` (the interface), `HttpConsentApi` (Consent-API) and `MockConsentApi`. `environment.useMockApi` picks one.
 - `src/app/core/session/`: the Consent ID from the link, the OTP step and the verified visit (patient and OTP challenge), kept in `sessionStorage`, so closing the tab signs the beneficiary out. The visit ends on its own after 15 minutes.
 - `src/app/core/i18n/`: UI text in `strings.en.ts`, `strings.hi.ts` and `strings.as.ts`. The compiler fails the build if a language misses a key. To add a language, add `strings.<code>.ts` and list it in `i18n.service.ts`. The consent texts themselves come from the server in the chosen language.

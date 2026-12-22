@@ -20,19 +20,12 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/cdk": "^20.2.14",
     "@angular/common": "^20.3.31",
     "@angular/compiler": "^20.3.31",
     "@angular/core": "^20.3.31",
     "@angular/forms": "^20.3.31",
     "@angular/platform-browser": "^20.3.31",
     "@angular/router": "^20.3.31",
-    "@ng-icons/core": "^33.2.4",
-    "@ng-icons/lucide": "^33.2.4",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "crypto-js": "^4.2.0",
-    "ngx-sonner": "^3.1.0",
     "rxjs": "~7.8.0",
     "tailwind-merge": "^3.6.0",
     "tslib": "^2.3.0"
@@ -45,7 +38,6 @@
     "@angular/compiler-cli": "^20.3.31",
     "@eslint/js": "^9.39.5",
     "@tailwindcss/postcss": "^4.3.0",
-    "@types/crypto-js": "^4.2.2",
     "@types/jasmine": "~5.1.0",
     "angular-eslint": "^20.7.0",
     "ejs": "^3.1.10",
@@ -60,7 +52,6 @@
     "postcss": "^8.5.15",
     "prettier": "^3.9.6",
     "tailwindcss": "^4.3.0",
-    "tailwindcss-animate": "^1.0.7",
     "typescript": "~5.9.2",
     "typescript-eslint": "^8.65.0"
   }

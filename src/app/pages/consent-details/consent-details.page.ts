@@ -23,7 +23,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@common-ui/ui/button';
+import { ButtonComponent } from '@/shared/ui/button.component';
 
 import { ConsentStore } from '@/core/consent-store.service';
 import { I18nService } from '@/core/i18n/i18n.service';
@@ -35,7 +35,7 @@ import { StatusBadgeComponent } from '@/shared/status-badge.component';
 /** One consent in full: when, by whom and how it was given, what was decided, and each purpose now. */
 @Component({
   selector: 'app-consent-details-page',
-  imports: [RouterLink, ZardButtonComponent, AlertComponent, StatusBadgeComponent],
+  imports: [RouterLink, ButtonComponent, AlertComponent, StatusBadgeComponent],
   templateUrl: './consent-details.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

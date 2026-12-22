@@ -22,9 +22,6 @@
 
 @layer ng-icon, theme, base, components, utilities;
 @import 'tailwindcss';
-@plugin "tailwindcss-animate";
-/* Common-UI is a submodule outside src/; scan it so its classes are generated. */
-@source '../Common-UI/v2/ui';
 @custom-variant dark (&:is(.dark *));
 
 /* AMRIT palette, as in Helpline104-UI-NEXT. Light only: the app has no dark mode. */

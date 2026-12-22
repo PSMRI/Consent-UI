@@ -24,8 +24,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { ZardButtonComponent } from '@common-ui/ui/button';
-import { ZardInputDirective } from '@common-ui/ui/input';
+import { ButtonComponent } from '@/shared/ui/button.component';
+import { InputDirective } from '@/shared/ui/input.directive';
 
 import { WITHDRAW_REASONS, type ConsentErrorCode, type WithdrawReason } from '@/core/api/consent.models';
 import { ConsentStore } from '@/core/consent-store.service';
@@ -39,7 +39,7 @@ export const REASON_TEXT_MAX_LENGTH = 500;
 /** Confirms withdrawing one purpose, says what it means, and asks why (optional). */
 @Component({
   selector: 'app-withdraw-page',
-  imports: [ReactiveFormsModule, RouterLink, ZardButtonComponent, ZardInputDirective, AlertComponent],
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputDirective, AlertComponent],
   templateUrl: './withdraw.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
