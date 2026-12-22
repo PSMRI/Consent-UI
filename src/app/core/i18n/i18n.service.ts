@@ -98,16 +98,16 @@ export class I18nService {
     }
   };
 
-  /** The message for an API error, with the tries left when there are some. */
-  readonly error = (code: ConsentErrorCode, attemptsLeft: number | null = null): string => {
-    const text = this.t(`error.${code}`);
-    return attemptsLeft !== null && attemptsLeft > 0
-      ? `${text} ${this.t('error.attemptsLeft', { count: attemptsLeft })}`
-      : text;
-  };
+  /** The message for an error code. */
+  readonly error = (code: ConsentErrorCode): string => this.t(`error.${code}`);
 
-  /** A date in the chosen language, e.g. "18 Dec 2026" or "18 दिस॰ 2026". */
-  readonly date = (iso: string | null): string => {
+  /** A date in India time, in the chosen language, e.g. "18 Dec 2026". */
+  readonly date = (iso: string | null): string => this.format(iso, { dateStyle: 'medium' });
+
+  /** A date and time in India time (the server sends UTC), e.g. "22 Dec 2026, 11:00 am". */
+  readonly dateTime = (iso: string | null): string => this.format(iso, { dateStyle: 'medium', timeStyle: 'short' });
+
+  private format(iso: string | null, options: Intl.DateTimeFormatOptions): string {
     if (!iso) {
       return '';
     }
@@ -115,8 +115,8 @@ export class I18nService {
     if (Number.isNaN(value.getTime())) {
       return '';
     }
-    return new Intl.DateTimeFormat(`${this.current()}-IN`, { dateStyle: 'medium' }).format(value);
-  };
+    return new Intl.DateTimeFormat(`${this.current()}-IN`, { ...options, timeZone: 'Asia/Kolkata' }).format(value);
+  }
 
   private initialLanguage(): string {
     const fromUrl = new URLSearchParams(this.document.location?.search ?? '').get('lang');

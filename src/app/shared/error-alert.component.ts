@@ -20,29 +20,29 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
-import { ConsentStore } from './core/consent-store.service';
-import { I18nService, UI_LANGUAGES } from './core/i18n/i18n.service';
-import { SessionService } from './core/session/session.service';
+import type { ConsentApiError } from '@/core/api/consent.models';
+import { I18nService } from '@/core/i18n/i18n.service';
 
+import { AlertComponent } from './alert.component';
+
+/** An API error: the message for its code and, when the server sent one, the traceId for support. */
 @Component({
-  selector: 'app-self-layout',
-  imports: [RouterOutlet, RouterLink],
-  templateUrl: './self-layout.html',
+  selector: 'app-error-alert',
+  imports: [AlertComponent],
+  template: `
+    <app-alert tone="error">
+      {{ i18n.error(error().code) }}
+      @if (error().traceId) {
+        <span class="mt-1 block text-xs opacity-80">{{ i18n.t('error.reference', { id: error().traceId! }) }}</span>
+      }
+    </app-alert>
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
 })
-/** The shell of the patient pages (under /self): header with language switch, help and sign-out footer. */
-export class SelfLayout {
+export class ErrorAlertComponent {
   protected readonly i18n = inject(I18nService);
-  protected readonly t = this.i18n.t;
-  protected readonly session = inject(SessionService);
-  private readonly store = inject(ConsentStore);
-  protected readonly languages = UI_LANGUAGES;
-
-  protected signOut(): void {
-    this.store.clear();
-    this.session.signOut('signedOut');
-  }
+  readonly error = input.required<ConsentApiError>();
 }

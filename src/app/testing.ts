@@ -20,12 +20,11 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { provideZonelessChangeDetection, type Provider, type EnvironmentProviders } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideZonelessChangeDetection, type EnvironmentProviders, type Provider } from '@angular/core';
 
 import { ConsentApi } from './core/api/consent-api';
-import { MOCK_BEN_REG_ID, MOCK_CONSENT_ID, MOCK_OTP, MockConsentApi } from './core/api/mock-consent-api';
-import type { SessionService } from './core/session/session.service';
+import { MOCK_CONSENT_ID, MockConsentApi } from './core/api/mock-consent-api';
+import { LOCATION_SEARCH } from './core/consent-id';
 
 /** A mock API that answers at once. */
 export function instantMockApi(): MockConsentApi {
@@ -34,20 +33,15 @@ export function instantMockApi(): MockConsentApi {
   return api;
 }
 
-/** Zoneless, a router, the given mock API, English text, and empty storage. */
-export function testProviders(api: MockConsentApi = instantMockApi()): (Provider | EnvironmentProviders)[] {
-  sessionStorage.clear();
+/** Zoneless, the given mock API, English text, and the page opened from the SMS link `search`. */
+export function testProviders(
+  api: MockConsentApi = instantMockApi(),
+  search = `?${MOCK_CONSENT_ID}`,
+): (Provider | EnvironmentProviders)[] {
   localStorage.setItem('consent-ui.lang', 'en');
-  return [provideZonelessChangeDetection(), provideRouter([]), { provide: ConsentApi, useValue: api }];
-}
-
-/** Sends and verifies an OTP on the mock, then signs in as the beneficiary would. */
-export async function signInVerified(
-  api: MockConsentApi,
-  session: SessionService,
-  consentId: string = MOCK_CONSENT_ID,
-): Promise<void> {
-  const { challengeId, maskedPhone } = await api.sendOtp({ phone: '9876543210', consentId });
-  await api.verifyOtp(challengeId, MOCK_OTP);
-  session.signIn({ consentId, beneficiaryRegId: MOCK_BEN_REG_ID, challengeId, maskedPhone });
+  return [
+    provideZonelessChangeDetection(),
+    { provide: ConsentApi, useValue: api },
+    { provide: LOCATION_SEARCH, useValue: search },
+  ];
 }

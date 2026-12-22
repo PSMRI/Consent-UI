@@ -28,12 +28,4 @@ export const environment = {
   consentAPI: '',
   /** Serve every call from the in-browser mock instead of the backend (no server needed). */
   useMockApi: true,
-  /** Grievance contact shown on the Help page. */
-  centralGrievance: {
-    officerName: 'Grievance Officer, PSMRI',
-    phone: '',
-    email: '',
-    address: '',
-    officeHours: '',
-  },
 };

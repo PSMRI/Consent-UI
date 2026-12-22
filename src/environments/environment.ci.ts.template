@@ -30,11 +30,4 @@ export const environment = {
   production: true,
   consentAPI: <%- CONSENT_API_BASE %>,
   useMockApi: false,
-  centralGrievance: {
-    officerName: <%- GRIEVANCE_OFFICER_NAME %>,
-    phone: <%- GRIEVANCE_PHONE %>,
-    email: <%- GRIEVANCE_EMAIL %>,
-    address: <%- GRIEVANCE_ADDRESS %>,
-    officeHours: <%- GRIEVANCE_OFFICE_HOURS %>,
-  },
 };

@@ -20,14 +20,22 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-/** The root: the patient pages bring their own layout through the routes. */
+import { I18nService, UI_LANGUAGES } from './core/i18n/i18n.service';
+import { PortalService } from './core/portal.service';
+import { PortalPage } from './pages/portal/portal.page';
+
+/** The shell: header with language switch, the portal, and a footer with Help. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
-  template: '<router-outlet />',
+  imports: [PortalPage],
+  templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {}
+export class App {
+  protected readonly i18n = inject(I18nService);
+  protected readonly t = this.i18n.t;
+  protected readonly portal = inject(PortalService);
+  protected readonly languages = UI_LANGUAGES;
+}

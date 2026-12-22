@@ -35,11 +35,6 @@ const environmentTemplate = fs.readFileSync(path.join(environmentFilesDirectory,
 
 const defaultEnvValues = {
   CONSENT_API_BASE: '',
-  GRIEVANCE_OFFICER_NAME: 'Grievance Officer, PSMRI',
-  GRIEVANCE_PHONE: '',
-  GRIEVANCE_EMAIL: '',
-  GRIEVANCE_ADDRESS: '',
-  GRIEVANCE_OFFICE_HOURS: '',
 };
 
 // Real process.env values (set by the deploy pipeline per environment) win

@@ -20,21 +20,14 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import type { ConsentRecord, OtpChallenge, PatientConsents, SendOtpRequest, WithdrawRequest } from './consent.models';
+import type { OtpChallenge, PublicConsent, ViewToken } from './consent.models';
 
-/**
- * The Consent-API calls this app makes. Provided as HttpConsentApi, or MockConsentApi
- * when environment.useMockApi is set (see app.config.ts). Every method rejects with a
- * ConsentApiError.
- */
+/** The beneficiary portal's three public Consent-API calls. Failures throw ConsentApiError. */
 export abstract class ConsentApi {
-  /** One consent by the Consent ID in the SMS; gives the patient's beneficiaryRegId. */
-  abstract findConsent(consentId: string): Promise<ConsentRecord>;
-  abstract sendOtp(request: SendOtpRequest): Promise<OtpChallenge>;
-  /** Resolves when the OTP is right; rejects with OTP_INVALID when it is not. */
-  abstract verifyOtp(challengeId: string, otp: string): Promise<void>;
-  /** The patient's purposes as they stand now and every consent they gave. */
-  abstract getConsents(beneficiaryRegId: number): Promise<PatientConsents>;
-  /** Withdraws one purpose; resolves to the patient's consents after it. */
-  abstract withdraw(beneficiaryRegId: number, request: WithdrawRequest): Promise<PatientConsents>;
+  /** P1: sends an OTP, but only if the phone is the one the consent SMS went to. */
+  abstract sendOtp(consentId: string, phone: string): Promise<OtpChallenge>;
+  /** P2: checks the OTP and gives a view token for this consent. */
+  abstract verifyOtp(consentId: string, challengeId: string, otp: string): Promise<ViewToken>;
+  /** P3: the consent, read with the view token. */
+  abstract getConsent(consentId: string, viewToken: string): Promise<PublicConsent>;
 }

@@ -1,14 +1,30 @@
 # Consent-UI
 
-The AMRIT consent portal for patients (`/consent/<consentId>`, `/self`). No AMRIT login is involved. After a beneficiary gives consent at a visit, they get an SMS with a link to `/consent/<consentId>` (on UAT: `https://uatamrit.piramalswasthya.org/consent/<consentId>`). It opens the first screen, which asks only for their mobile number; they add it and the OTP sent to it, and then see all their consent details. There they can:
+The AMRIT beneficiary consent portal. A beneficiary opens the link from their consent SMS, proves the phone the SMS went to with an OTP, and sees that one consent: what they chose for each purpose, its state today, and the notice they were shown. There is no AMRIT login.
 
-- **see** all their consents: each purpose as it stands now, and every consent given (when, by whom, how, and what was decided), in English, Hindi or Assamese;
-- **withdraw** consent for any purpose the program allows to be withdrawn (Admin-UI > Consent Purposes > "Withdrawable");
-- **find** the grievance officer's contact and their rights under the DPDP Act, 2023.
+## The flow
 
-The app calls Consent-API, the same endpoints MMU and the Admin-UI consent withdrawal screen use, in this order: Send OTP calls `POST consent/v1/otp/challenges` (`refId` is the Consent ID from the link); then `.../{challengeId}/verify`; only once the OTP is verified, `GET consent/v1/consents/{consentId}` (gives the patient) and `GET consent/v1/principals/{benRegId}/consents`; a withdrawal is `POST consent/v1/principals/{benRegId}/withdrawals`. Neither the link nor the OTP needs an AMRIT account.
+1. The SMS link is `https://<host>/consent/?<consentId>`, for example `https://uatamrit.piramalswasthya.org/consent/?26122212345`. The page reads the ID from `location.search` (not the Angular router). New IDs are 11 digits; older consents have a UUID. Any other link shows "This link is not valid. Please check the SMS." and calls no API.
+2. The beneficiary types their 10-digit mobile number. **P1** sends an OTP only if it is the number the consent SMS went to, but always answers the same way, so the page always says "If this number matches our records, an OTP has been sent to it."
+3. They type the 6-digit OTP. **P2** gives a view token, valid for 15 minutes.
+4. **P3** reads the consent with that token, and the page shows it.
 
-Set `environment.consentAPI` to the Consent-API base URL. With `useMockApi` the app runs on an in-browser mock of those endpoints instead. ([docs/api-contract.md](docs/api-contract.md) describes an older proposal and is out of date.)
+| Call | Request                                                                                           | Gives                               |
+| ---- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| P1   | `POST consent/v1/public/consents/{consentId}/otp` with `{ "phone": "9876543210" }`                | `{ challengeId, expiresInSeconds }` |
+| P2   | `POST consent/v1/public/consents/{consentId}/otp/{challengeId}/verify` with `{ "otp": "123456" }` | `{ viewToken, expiresInSeconds }`   |
+| P3   | `GET consent/v1/public/consents/{consentId}` with header `X-Consent-View-Token: <viewToken>`      | the consent                         |
+
+Paths are relative to `environment.consentAPI` (`https://<host>/consent-api/`). The calls send only `Content-Type`: no `Authorization` or `JwtToken`.
+
+Errors are shown by `error.code`, never by the message: `VALIDATION_FAILED`, `OTP_INVALID` (a wrong code and a number that did not match get the same message), `OTP_EXPIRED` (back to the number step), `RATE_LIMITED`, `UNAUTHENTICATED` (token ended: back to the number step), `NOT_FOUND`, `DEPENDENCY_UNAVAILABLE`. The server's `traceId` is shown as "Reference for support".
+
+### Security rules the page keeps
+
+- The challenge ID and view token live in memory only (no storage, cookies or URL). Reloading the tab means verifying again. The consent closes when the token's 15 minutes end.
+- The phone, OTP and token never go in the URL, title or logs.
+- Server text (notice, purpose descriptions) is shown as plain text with `white-space: pre-line`, never as HTML.
+- Send OTP again is offered after 30 seconds; Verify is disabled while a request is in flight.
 
 ## Getting started
 
@@ -19,85 +35,87 @@ git clone https://github.com/PSMRI/Consent-UI.git
 cd Consent-UI
 npm install --legacy-peer-deps
 cp src/environments/environment.mock.ts src/environments/environment.ts
-npm start
+npm run start:mock
 ```
 
-Open http://localhost:4200/.
+The app is served under `/consent/`, as on the server.
 
 ### Try it with the mock
 
-With `environment.mock.ts` (or `npm run start:mock`), no backend is needed. `npm start` and `start:uat` call the UAT Consent-API directly from the browser (`environment.test.ts`), so UAT must allow the page's origin (CORS). `start:dev` and `start:local` call `/consent-api/` on the dev server, which forwards it (see `proxy/`).
+Open http://localhost:4200/consent/?26122212345
 
-Patients, from the SMS link, at http://localhost:4200/consent/CN-2026-000123:
+- Mobile `9876543210` is the number the SMS went to; OTP `123456` opens the consent. Any other number "gets" an OTP that never works, as on the server.
+- A wrong OTP shows "The OTP is wrong, or the number does not match our records."; after 5 the challenge is locked. `000000` shows "The OTP has expired".
+- `9999999999` shows the rate-limit message; `9000000000` shows "We could not send the OTP right now".
+- http://localhost:4200/consent/?3f2b9c1e-7d4a-4c2e-9b1a-0e5d6f7a8b9c is an older consent from a paper form, given by a guardian, whose notice text is no longer stored.
+- http://localhost:4200/consent/?123 shows "This link is not valid".
 
-- The first screen asks only for a mobile number (the Consent ID from the link is kept, not shown). Enter any 10-digit number starting 6–9; `9999999999` shows the rate-limit message.
-- OTP `123456` signs in and shows all the patient's consent details: each purpose now (Withdraw where allowed) and three consents, the one from the SMS marked, one given by a guardian.
-- A different OTP shows "wrong OTP" with tries left (3 tries); `000000` shows "OTP expired".
-- http://localhost:4200/consent/CN-2026-000999 shows "not linked to a patient record" after the OTP; an unknown Consent ID shows "could not find this consent". Opening http://localhost:4200/self without the link asks to open the SMS link.
-- Withdrawals last until you reload the page.
+### Against a real Consent-API
+
+`npm start` calls the UAT Consent-API directly (`https://uatamrit.piramalswasthya.org/consent-api/`, from `environment.test.ts`). The browser only allows that if Consent-API lists `http://localhost:4200` in `cors.allowed-origins`; until then, use `npm run start:uat-proxy`, which calls `/consent-api/` on the dev server and forwards it to UAT. `start:dev` and `start:local` use the same kind of proxy (see `proxy/`). On the server the page and the API share the host, so no CORS setting is needed there.
 
 ## Environments
 
 `src/environments/environment.ts` is git-ignored (AMRIT convention). Copy the one you need:
 
-| File                         | Use                                                                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environment.mock.ts`        | No backend; mock API                                                                                                                                                            |
-| `environment.local.ts`       | Consent-API on `localhost:8100`                                                                                                                                                 |
-| `environment.dev.ts`         | Dev Consent-API (amritwprdev)                                                                                                                                                   |
-| `environment.test.ts`        | UAT Consent-API (uatamrit)                                                                                                                                                      |
-| `environment.proxy.ts`       | Used by `start:dev` / `start:local`: calls `/consent-api/` on the dev server, which forwards it                                                                                 |
-| `environment.prod.ts`        | Production fallback                                                                                                                                                             |
-| `environment.ci.ts.template` | Rendered by `npm run build-ci` from env vars: `CONSENT_API_BASE`, `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_PHONE`, `GRIEVANCE_EMAIL`, `GRIEVANCE_ADDRESS`, `GRIEVANCE_OFFICE_HOURS` |
+| File                         | Use                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `environment.mock.ts`        | No backend; mock API                                                                           |
+| `environment.proxy.ts`       | Used by `start:uat-proxy`, `start:dev`, `start:local`: calls `/consent-api/` on the dev server |
+| `environment.local.ts`       | Consent-API on `localhost:8100`                                                                |
+| `environment.dev.ts`         | Dev Consent-API (amritwprdev)                                                                  |
+| `environment.test.ts`        | UAT Consent-API (uatamrit)                                                                     |
+| `environment.prod.ts`        | Production fallback                                                                            |
+| `environment.ci.ts.template` | Rendered by `npm run build-ci` from the env var `CONSENT_API_BASE`                             |
 
-The `centralGrievance` contact is shown on the Help page.
+The Help page has no grievance contact of its own: it asks the beneficiary to get it from staff, and the consent's notice shows the grievance text published with it.
 
 ## Scripts
 
-| Command               | What it does                                            |
-| --------------------- | ------------------------------------------------------- |
-| `npm start`           | Dev server on the UAT Consent-API (same as `start:uat`) |
-| `npm run start:dev`   | Dev server, proxied to amritwprdev `/consent-api/`      |
-| `npm run start:uat`   | Dev server calling uatamrit `/consent-api/` directly    |
-| `npm run start:local` | Dev server, proxied to `http://localhost:8100/`         |
-| `npm run start:mock`  | Dev server on the mock API                              |
-| `npm run build-ci`    | Production build from env vars (used by CI and deploys) |
-| `npm run test:ci`     | Unit tests once, headless Chrome                        |
-| `npm run lint`        | ESLint                                                  |
-| `npm run format`      | Prettier                                                |
-
-The SMS link `https://<host>/consent/<consentId>` works both ways the app can be deployed: at the host root (route `consent/:consentId`), or under `/consent/` with `--base-href /consent/` (the path after the base is then just the Consent ID, and the first screen is `https://<host>/consent/self`).
+| Command                   | What it does                                            |
+| ------------------------- | ------------------------------------------------------- |
+| `npm start`               | Dev server calling the UAT Consent-API directly         |
+| `npm run start:uat`       | Same as `npm start`                                     |
+| `npm run start:uat-proxy` | Dev server, proxied to the UAT Consent-API              |
+| `npm run start:dev`       | Dev server, proxied to amritwprdev `/consent-api/`      |
+| `npm run start:local`     | Dev server, proxied to `http://localhost:8100/`         |
+| `npm run start:mock`      | Dev server on the mock API                              |
+| `npm run build-ci`        | Production build from env vars (used by CI and deploys) |
+| `npm run test:ci`         | Unit tests once, headless Chrome                        |
+| `npm run lint`            | ESLint                                                  |
+| `npm run format`          | Prettier                                                |
 
 ## Deployment
 
-Deployed like the other Angular 20 AMRIT UIs (Helpline104-UI-NEXT): no Maven, no WAR.
+The page is served by nginx at `/consent/` on the same host as Consent-API (`/consent-api/`).
 
-1. Jenkins (`AMRIT-Deployment-Files/jenkins/Jenkinsfile_<env>`, `buildNextUIService`) clones this repo (it has no submodules), sets the env vars of `environment.ci.ts.template` (`CONSENT_API_BASE = ${PROJECT_URL}/consent-api/` and the `GRIEVANCE_*` values; the pipeline stops if any is empty), and runs:
+1. Jenkins (`AMRIT-Deployment-Files/jenkins/Jenkinsfile_<env>`, `buildNextUIService`) clones this repo, sets `CONSENT_API_BASE = ${PROJECT_URL}/consent-api/` (the only value `environment.ci.ts.template` needs; the pipeline stops if it is empty), and runs:
    ```bash
    npm install --legacy-peer-deps
    npm run build-ci -- --base-href /consent/
    ```
-2. It copies `dist/consent-ui/` to `/var/www/html/consent` on the server.
-3. nginx serves it with the other UIs, falling back to `/consent/index.html` for app routes. Add `consent` to the UI location:
+   and copies `dist/consent-ui/` to the server.
+2. nginx, in the server block for the host (the `?26122212345` part reaches the page unchanged; `/consent/` does not clash with `/consent-api/`):
    ```nginx
-   location ~ ^/(admin|aam|ecd|104|1097|mmu|scheduler|tm|consent)(/.*)?$ {
-       root /var/www/html;
-       try_files $uri $uri/ /$1/index.html;
+   # Beneficiary consent portal, opened from the SMS link: /consent/?26122212345
+   location /consent/ {
+       alias /var/www/consent-portal/;
+       try_files $uri $uri/ /consent/index.html;
    }
    ```
-   `/consent-api/` is not affected (it has its own `location /consent-api/`).
-
-The SMS link is then `https://<host>/consent/<consentId>`, for example `https://uatamrit.piramalswasthya.org/consent/<consentId>`. The page and Consent-API share the host, so no CORS setup is needed.
-
-Consent-API must allow these calls without an AMRIT staff login (send and verify OTP, then the consent lookup and list for that verified OTP), and must check that the mobile number belongs to the consent's patient before sending an OTP.
+   If the server's regex location for the other UIs is used instead (`/var/www/html/<app>`), add `consent` to it.
+3. In the existing `location /consent-api/` block, pass the real client IP, which Consent-API's OTP limits count: `proxy_set_header X-Forwarded-For $remote_addr;` (not `$proxy_add_x_forwarded_for`). Add no nginx `limit_req` to `/consent-api/`.
+4. Backend: a Consent-API build with the public APIs (`consent.admin.service-key` set); a Common-API build whose consent OTP endpoints accept Consent-API's service key (`consent-api.service-key`, same value). DLT: the link domain must be whitelisted on the consent SMS template.
 
 ## How it is built
 
-- Angular 20, standalone components, signals, zoneless; Tailwind CSS 4. No AMRIT login and no Common-UI: the button and input are in `src/app/shared/ui/`.
-- `src/app/core/api/`: `ConsentApi` (the interface), `HttpConsentApi` (Consent-API) and `MockConsentApi`. `environment.useMockApi` picks one.
-- `src/app/core/session/`: the Consent ID from the link, the OTP step and the verified visit (patient and OTP challenge), kept in `sessionStorage`, so closing the tab signs the beneficiary out. The visit ends on its own after 15 minutes.
-- `src/app/core/i18n/`: UI text in `strings.en.ts`, `strings.hi.ts` and `strings.as.ts`. The compiler fails the build if a language misses a key. To add a language, add `strings.<code>.ts` and list it in `i18n.service.ts`. The consent texts themselves come from the server in the chosen language.
-- `src/app/pages/`: the patient pages: identify (mobile number) → OTP → all consents → consent details → withdraw, plus Help. Their shell is `self-layout.ts`.
+- Angular 20, standalone components, signals, zoneless; Tailwind CSS 4. No router, no AMRIT login, no Common-UI.
+- `src/app/core/consent-id.ts`: the consent ID from the link.
+- `src/app/core/api/`: `ConsentApi` (P1–P3), `HttpConsentApi` and `MockConsentApi`. `environment.useMockApi` picks one.
+- `src/app/core/portal.service.ts`: the steps (number → OTP → consent), with the challenge and token in memory.
+- `src/app/pages/`: `portal` (switches the steps), `phone`, `otp`, `consent` and `help`.
+- `src/app/shared/ui/`: the button and input.
+- `src/app/core/i18n/`: UI text in `strings.en.ts`, `strings.hi.ts` and `strings.as.ts`. The compiler fails the build if a language misses a key. The notice and purpose texts come from the server in the language the consent was given in.
 
 Write UI text for someone reading on a phone, possibly in a second language: short sentences and no legal terms. Have Hindi and Assamese changes reviewed by a native speaker.
 

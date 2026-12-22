@@ -10,6 +10,7 @@
     "start:local": "ng serve --configuration local",
     "start:dev": "ng serve --configuration dev",
     "start:uat": "ng serve --configuration test",
+    "start:uat-proxy": "ng serve --configuration uat-proxy",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "build-ci": "node scripts/ci-prebuild.js && ng build --configuration=production,ci",

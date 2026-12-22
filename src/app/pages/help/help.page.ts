@@ -20,45 +20,18 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { environment } from '@env/environment';
-
-import type { ConsentGrievance } from '@/core/api/consent.models';
 import { I18nService } from '@/core/i18n/i18n.service';
-import type { StringKey } from '@/core/i18n/strings.en';
-import { SessionService } from '@/core/session/session.service';
+import { PortalService } from '@/core/portal.service';
 
-const CONTACT_FIELDS: { key: keyof ConsentGrievance; label: StringKey }[] = [
-  { key: 'officerName', label: 'help.officer' },
-  { key: 'phone', label: 'help.phone' },
-  { key: 'email', label: 'help.email' },
-  { key: 'address', label: 'help.address' },
-  { key: 'officeHours', label: 'help.hours' },
-];
-
-/** Grievance contact, other ways to withdraw, and the beneficiary's rights. Open to everyone. */
+/** Where to raise a grievance, how to change or withdraw consent, and the beneficiary's rights. */
 @Component({
   selector: 'app-help-page',
-  imports: [RouterLink],
   templateUrl: './help.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HelpPage {
-  protected readonly session = inject(SessionService);
+  protected readonly portal = inject(PortalService);
   protected readonly t = inject(I18nService).t;
-
-  /** The grievance contact set for this deployment. */
-  protected readonly contact = computed(() => {
-    const grievance: ConsentGrievance = environment.centralGrievance;
-    return CONTACT_FIELDS.filter((f) => grievance[f.key]?.trim()).map((f) => ({
-      ...f,
-      value: grievance[f.key].trim(),
-    }));
-  });
-  /** Ways to reach the officer, not just their title. */
-  protected readonly reachable = computed(() =>
-    this.contact().some((f) => f.key === 'phone' || f.key === 'email' || f.key === 'address'),
-  );
 }

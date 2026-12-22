@@ -26,11 +26,9 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 
 import { environment } from '@env/environment';
 
-import { routes } from './app.routes';
 import { ConsentApi } from './core/api/consent-api';
 import { HttpConsentApi } from './core/api/http-consent-api';
 import { MockConsentApi } from './core/api/mock-consent-api';
@@ -39,11 +37,6 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
-    provideRouter(
-      routes,
-      withComponentInputBinding(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
-    ),
     provideHttpClient(),
     { provide: ConsentApi, useClass: environment.useMockApi ? MockConsentApi : HttpConsentApi },
   ],

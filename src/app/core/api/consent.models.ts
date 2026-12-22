@@ -20,134 +20,106 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-// Shapes of the Consent-API endpoints this app calls: the same ones MMU (Common-UI
-// src/consent/core) and the Admin-UI consent withdrawal screen use.
+// The three public Consent-API calls of the beneficiary portal (no AMRIT login):
+// P1 POST consent/v1/public/consents/{consentId}/otp                        -> OtpChallenge
+// P2 POST consent/v1/public/consents/{consentId}/otp/{challengeId}/verify   -> ViewToken
+// P3 GET  consent/v1/public/consents/{consentId}  (X-Consent-View-Token)     -> PublicConsent
 
-export type PurposeStatus = 'GRANTED' | 'DENIED' | 'WITHDRAWN' | 'EXPIRED' | 'RECONSENT_REQUIRED' | 'SUPERSEDED';
-
-/** SELF, or GUARDIAN when a parent or guardian consented on the patient's behalf. */
-export type ConsentingParty = 'SELF' | 'GUARDIAN';
-
-/** A purpose as it stands now (Consent-API PurposeState). */
-export interface PurposeState {
-  purposeCode: string;
-  name: string;
-  isMandatory: boolean;
-  /** False when the law requires the purpose: it cannot be withdrawn. */
-  isWithdrawable: boolean;
-  status: PurposeStatus;
-  /** ISO date-time; null when the purpose does not lapse. */
-  validUntil: string | null;
-  /** Sent back on withdrawal, so a change made meanwhile is refused. */
-  versionNo: number;
-}
-
-/** What was decided for one purpose in one consent. */
-export interface PurposeResult {
-  purposeCode: string;
-  status: PurposeStatus;
-  versionNo?: number;
-}
-
-/** One consent event (Consent-API ConsentRecord): GET consent/v1/consents/{consentId}, or one history row. */
-export interface ConsentRecord {
-  consentId: string;
-  /** Null while the consent is not linked to a registered patient. */
-  beneficiaryRegId: number | null;
-  /** NEW, UPDATE or RENEWAL. */
-  eventType: string;
-  consentingParty: ConsentingParty | string;
-  languageCode: string;
-  /** How consent was taken: SELF_READ, READ_ALOUD, WITNESSED, SIGNATURE_PHOTO, OTP, … */
-  mode: string;
-  /** ISO date-time the consent was taken. */
-  capturedAt: string;
-  serviceLine: string | null;
-  purposes: PurposeResult[];
-}
-
-/** A patient's consents: GET consent/v1/principals/{benRegId}/consents. */
-export interface PatientConsents {
-  /** Each purpose as it stands now. */
-  current: PurposeState[];
-  /** Every consent event. */
-  history: ConsentRecord[];
-  /** Withdraw only: granted purposes kept because the law requires them. */
-  notWithdrawn?: string[];
-}
-
-/** Body of POST consent/v1/otp/challenges, as this app fills it. */
-export interface SendOtpRequest {
-  /** 10-digit mobile number. */
-  phone: string;
-  /** The Consent ID from the SMS link (sent as refId); the consent is looked up after the OTP. */
-  consentId: string;
-}
-
+/** P1: the OTP challenge. The same answer whether or not the number matched. */
 export interface OtpChallenge {
   challengeId: string;
-  /** e.g. "******3210". */
-  maskedPhone: string;
-  /** ISO date-time. */
-  expiresAt: string;
+  expiresInSeconds: number;
 }
 
-export const WITHDRAW_REASONS = ['NO_LONGER_WANT', 'PRIVACY_CONCERN', 'NOT_EXPLAINED', 'OTHER'] as const;
-export type WithdrawReason = (typeof WITHDRAW_REASONS)[number];
+/** P2: opens only this consent, for expiresInSeconds (15 minutes). */
+export interface ViewToken {
+  viewToken: string;
+  expiresInSeconds: number;
+}
 
-/** One purpose to withdraw; HttpConsentApi turns it into the Consent-API withdrawal body. */
-export interface WithdrawRequest {
-  purposeCode: string;
-  /** PurposeState.versionNo as shown. */
+export type EventType = 'NEW' | 'UPDATE' | 'RENEWAL' | 'WITHDRAWAL' | 'LEGACY';
+export type ConsentingParty = 'SELF' | 'GUARDIAN';
+export type Decision = 'GRANT' | 'DENY';
+export type PurposeStatus = 'GRANTED' | 'DENIED' | 'WITHDRAWN' | 'EXPIRED' | 'RECONSENT_REQUIRED' | 'SUPERSEDED';
+
+/** The notice text the beneficiary agreed to, in the language it was shown in. Plain text. */
+export interface ConsentNotice {
   versionNo: number;
-  reasonCode: WithdrawReason | null;
-  reasonText: string | null;
-  /** The Consent ID from the SMS. */
+  publishedAt: string | null;
+  languageName: string | null;
+  body: string | null;
+  dataItems: string | null;
+  recipients: string | null;
+  retention: string | null;
+  withdrawalInfo: string | null;
+  grievanceInfo: string | null;
+}
+
+export interface ConsentPurpose {
+  purposeCode: string;
+  name: string;
+  description: string | null;
+  isMandatory: boolean;
+  /** What they chose in this consent. */
+  decision: Decision;
+  /** The state today. */
+  status: PurposeStatus;
+  /** False once a later consent replaced this one. */
+  current: boolean;
+  validUntil: string | null;
+}
+
+/** P3: one consent, as given. */
+export interface PublicConsent {
   consentId: string;
-  /** The verified OTP challenge of this visit. */
-  otpChallengeId: string;
+  eventType: EventType | string;
+  consentingParty: ConsentingParty | string;
+  mode: string;
+  languageCode: string | null;
+  capturedAt: string;
+  serviceLine: string | null;
+  projectId: number | null;
+  /** Null when the notice text is no longer stored. */
+  notice: ConsentNotice | null;
+  purposes: ConsentPurpose[];
+  /** Only on a WITHDRAWAL consent. */
+  withdrawalReason: string | null;
+  /** The masked number the SMS went to, e.g. ******3210. */
+  smsPhone: string | null;
 }
 
-/** Shown on the Help page. */
-export interface ConsentGrievance {
-  officerName: string;
-  phone: string;
-  email: string;
-  address: string;
-  officeHours: string;
-}
-
+/**
+ * Error codes, chosen by error.code from Consent-API (never by its message), plus LINK_INVALID
+ * (no usable consent ID in the link), NETWORK (no answer) and UNKNOWN.
+ */
 export const CONSENT_ERROR_CODES = [
+  'LINK_INVALID',
+  'VALIDATION_FAILED',
   'OTP_INVALID',
   'OTP_EXPIRED',
-  'OTP_NOT_VERIFIED',
-  'TOO_MANY_ATTEMPTS',
-  'TOO_MANY_REQUESTS',
-  'SESSION_EXPIRED',
-  'NOT_WITHDRAWABLE',
-  'ALREADY_WITHDRAWN',
-  'VERSION_CONFLICT',
-  'LINK_INVALID',
-  'CONSENT_NOT_FOUND',
-  'NOT_LINKED',
+  'RATE_LIMITED',
+  'UNAUTHENTICATED',
+  'NOT_FOUND',
+  'DEPENDENCY_UNAVAILABLE',
   'NETWORK',
   'UNKNOWN',
 ] as const;
+
 export type ConsentErrorCode = (typeof CONSENT_ERROR_CODES)[number];
 
+export function isConsentErrorCode(value: unknown): value is ConsentErrorCode {
+  return typeof value === 'string' && (CONSENT_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/** A failed call: the code to show a message for, and the traceId to give support staff. */
 export class ConsentApiError extends Error {
   constructor(
     readonly code: ConsentErrorCode,
-    /** For OTP_INVALID: wrong tries left before the OTP is locked, when the server says. */
-    readonly attemptsLeft: number | null = null,
+    readonly traceId: string | null = null,
   ) {
     super(code);
     this.name = 'ConsentApiError';
   }
-}
-
-export function isConsentErrorCode(value: unknown): value is ConsentErrorCode {
-  return typeof value === 'string' && (CONSENT_ERROR_CODES as readonly string[]).includes(value);
 }
 
 export function toConsentApiError(error: unknown): ConsentApiError {

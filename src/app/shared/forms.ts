@@ -20,18 +20,10 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-/** Consent IDs as printed in the SMS: letters, digits, `-` and `/`. */
-/** A Consent ID as Consent-API issues them (e.g. CN-2026-000123, or a UUID). */
-export const CONSENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{3,63}$/;
-/** An Indian mobile number: 10 digits starting 6–9. */
+/** An Indian mobile number as Consent-API takes it: 10 digits starting 6–9. */
 export const MOBILE_PATTERN = /^[6-9]\d{9}$/;
-/** Consent-API OTPs are 4 to 8 digits (6 today). */
-export const OTP_PATTERN = /^\d{4,8}$/;
-
-/** Spaces removed, as people often copy it from an SMS. Case is kept: IDs may be UUIDs. */
-export function normalizeConsentId(value: string): string {
-  return value.replace(/\s+/g, '');
-}
+/** Consent-API OTPs are 6 digits. */
+export const OTP_PATTERN = /^\d{6}$/;
 
 /** The 10-digit number, without spaces, dashes, +91 or a leading 0. */
 export function normalizeMobile(value: string): string {

@@ -26,6 +26,7 @@ import { TestBed } from '@angular/core/testing';
 import { CONSENT_ERROR_CODES } from '../api/consent.models';
 import { I18nService, LANGUAGE_STORAGE_KEY } from './i18n.service';
 import { EN } from './strings.en';
+import { AS } from './strings.as';
 import { HI } from './strings.hi';
 
 describe('I18nService', () => {
@@ -37,11 +38,16 @@ describe('I18nService', () => {
     i18n = TestBed.inject(I18nService);
   });
 
-  it('has a Hindi text for every English key, with the same placeholders', () => {
+  it('has a Hindi and an Assamese text for every English key, with the same placeholders', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
     for (const key of Object.keys(EN) as (keyof typeof EN)[]) {
-      expect(HI[key]).withContext(key).toBeTruthy();
-      const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-      expect(placeholders(HI[key])).withContext(key).toEqual(placeholders(EN[key]));
+      for (const [name, strings] of [
+        ['hi', HI],
+        ['as', AS],
+      ] as const) {
+        expect(strings[key]).withContext(`${name} ${key}`).toBeTruthy();
+        expect(placeholders(strings[key])).withContext(`${name} ${key}`).toEqual(placeholders(EN[key]));
+      }
     }
   });
 
@@ -68,9 +74,12 @@ describe('I18nService', () => {
     expect(i18n.lang()).toBe('en');
   });
 
-  it('adds the tries left to a wrong-OTP message', () => {
-    expect(i18n.error('OTP_INVALID', 2)).toBe('That OTP is not correct. Tries left: 2.');
-    expect(i18n.error('OTP_INVALID', null)).toBe('That OTP is not correct.');
+  it('gives the message for an error code', () => {
+    expect(i18n.error('OTP_INVALID')).toBe('The OTP is wrong, or the number does not match our records.');
+  });
+
+  it('shows dates and times in India time', () => {
+    expect(i18n.dateTime('2026-12-22T05:30:00Z')).toContain('11:00');
   });
 
   it('formats dates and treats bad ones as blank', () => {

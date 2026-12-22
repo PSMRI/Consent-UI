@@ -1,0 +1,99 @@
+@if (consent(); as c) {
+  <h1 class="text-2xl font-semibold">{{ t('consent.heading') }}</h1>
+
+  <section class="mt-4 rounded-xl border bg-card p-5 shadow-sm">
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm" data-details>
+      <dt class="text-muted-foreground">{{ t('consent.id') }}</dt>
+      <dd class="break-all font-mono">{{ c.consentId }}</dd>
+      <dt class="text-muted-foreground">{{ t('consent.givenOn') }}</dt>
+      <dd>{{ i18n.dateTime(c.capturedAt) }}</dd>
+      <dt class="text-muted-foreground">{{ t('consent.givenBy') }}</dt>
+      <dd>{{ label('party', c.consentingParty) }}</dd>
+      <dt class="text-muted-foreground">{{ t('consent.type') }}</dt>
+      <dd>{{ label('event', c.eventType) }}</dd>
+      <dt class="text-muted-foreground">{{ t('consent.mode') }}</dt>
+      <dd>{{ label('mode', c.mode) }}</dd>
+      @if (language()) {
+        <dt class="text-muted-foreground">{{ t('consent.language') }}</dt>
+        <dd>{{ language() }}</dd>
+      }
+      @if (programme()) {
+        <dt class="text-muted-foreground">{{ t('consent.programme') }}</dt>
+        <dd>{{ programme() }}</dd>
+      }
+      @if (c.smsPhone) {
+        <dt class="text-muted-foreground">{{ t('consent.smsTo') }}</dt>
+        <dd class="font-mono">{{ c.smsPhone }}</dd>
+      }
+      @if (c.withdrawalReason) {
+        <dt class="text-muted-foreground">{{ t('consent.withdrawalReason') }}</dt>
+        <dd>{{ c.withdrawalReason }}</dd>
+      }
+    </dl>
+  </section>
+
+  <section class="mt-6" data-purposes>
+    <h2 class="text-lg font-semibold">{{ t('consent.purposesHeading') }}</h2>
+    @for (p of c.purposes; track p.purposeCode) {
+      <article class="mt-3 rounded-xl border bg-card p-4 shadow-sm" [attr.data-purpose]="p.purposeCode">
+        <h3 class="font-semibold">{{ p.name }}</h3>
+        @if (p.description) {
+          <p class="mt-1 whitespace-pre-line text-sm text-muted-foreground">{{ p.description }}</p>
+        }
+        @if (p.isMandatory) {
+          <p class="mt-1 text-sm">{{ t('purpose.required') }}</p>
+        }
+        <p class="mt-2 text-sm font-medium" data-decision>
+          {{ t(p.decision === 'DENY' ? 'decision.DENY' : 'decision.GRANT') }}
+        </p>
+        <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span class="text-muted-foreground">{{ t('purpose.now') }}</span>
+          <app-status-badge [status]="p.status" />
+          @if (!p.current) {
+            <span class="text-muted-foreground" data-changed-later>{{ t('purpose.changedLater') }}</span>
+          }
+        </p>
+        @if (p.validUntil) {
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{ t('purpose.validUntil', { date: i18n.date(p.validUntil) }) }}
+          </p>
+        }
+      </article>
+    } @empty {
+      <p class="mt-2 text-muted-foreground">{{ t('consent.noPurposes') }}</p>
+    }
+  </section>
+
+  <section class="mt-6" data-notice-text>
+    <h2 class="text-lg font-semibold">{{ t('noticeText.heading') }}</h2>
+    @if (c.notice; as notice) {
+      <div class="mt-3 rounded-xl border bg-card p-5 shadow-sm">
+        <p class="text-xs text-muted-foreground">
+          {{ t('noticeText.version', { version: notice.versionNo, date: i18n.date(notice.publishedAt) }) }}
+        </p>
+        @if (notice.body) {
+          <p class="mt-3 whitespace-pre-line">{{ notice.body }}</p>
+        }
+        @for (section of noticeSections(); track section.label) {
+          <h3 class="mt-4 font-semibold">{{ t(section.label) }}</h3>
+          <p class="mt-1 whitespace-pre-line">{{ section.text }}</p>
+        }
+      </div>
+    } @else {
+      <p class="mt-2 text-muted-foreground">{{ t('noticeText.missing') }}</p>
+    }
+  </section>
+
+  <p class="mt-6 text-sm">{{ t('consent.change') }}</p>
+
+  <button
+    z-button
+    type="button"
+    zType="outline"
+    zFull
+    class="mt-4 h-11 text-base"
+    (click)="portal.backToPhone('signedOut')"
+  >
+    {{ t('nav.close') }}
+  </button>
+}
