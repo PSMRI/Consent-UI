@@ -1,0 +1,40 @@
+/*
+ * AMRIT – Accessible Medical Records via Integrated Technologies
+ * Integrated EHR (Electronic Health Records) Solution
+ *
+ * Copyright (C) "Piramal Swasthya Management and Research Institute"
+ *
+ * This file is part of AMRIT.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see https://www.gnu.org/licenses/.
+ */
+
+// CI template. scripts/ci-prebuild.js substitutes the EJS tokens below from
+// process.env and writes the result to environment.ci.ts (git-ignored).
+// Do not put real secrets in this committed template.
+// Values are pre-serialized by ci-prebuild.js (JSON strings) and inserted with
+// EJS's raw <%- %> tag, so quotes and `&` in URLs survive untouched.
+
+export const environment = {
+  production: true,
+  commonAPI: <%- COMMON_API_BASE %>,
+  useMockApi: false,
+  centralGrievance: {
+    officerName: <%- GRIEVANCE_OFFICER_NAME %>,
+    phone: <%- GRIEVANCE_PHONE %>,
+    email: <%- GRIEVANCE_EMAIL %>,
+    address: <%- GRIEVANCE_ADDRESS %>,
+    officeHours: <%- GRIEVANCE_OFFICE_HOURS %>,
+  },
+};

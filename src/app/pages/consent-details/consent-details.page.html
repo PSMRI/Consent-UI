@@ -1,0 +1,99 @@
+<h1 class="text-2xl font-semibold">{{ t('details.heading') }}</h1>
+
+@if (withdrawn(); as message) {
+  <app-alert class="mt-4" tone="success">{{ message }}</app-alert>
+}
+
+@if (store.record(); as record) {
+  <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border bg-card p-5 text-sm shadow-sm">
+    <dt class="text-muted-foreground">{{ t('details.consentId') }}</dt>
+    <dd class="font-mono font-medium break-all">{{ record.consentId }}</dd>
+    <dt class="text-muted-foreground">{{ t('details.name') }}</dt>
+    <dd>{{ record.beneficiaryName }}</dd>
+    <dt class="text-muted-foreground">{{ t('details.givenOn') }}</dt>
+    <dd>{{ i18n.date(record.givenAt) }}</dd>
+    <dt class="text-muted-foreground">{{ t('details.facility') }}</dt>
+    <dd>{{ record.facilityName }}</dd>
+    <dt class="text-muted-foreground">{{ t('details.givenBy') }}</dt>
+    <dd>
+      @if (record.givenBy === 'REPRESENTATIVE' && record.representativeName) {
+        {{
+          t('details.representative', {
+            name: record.representativeName,
+            relation: record.representativeRelation ?? '',
+          })
+        }}
+      } @else {
+        {{ t('details.self') }}
+      }
+    </dd>
+  </dl>
+
+  @if (record.message.body) {
+    <p class="mt-4 whitespace-pre-line">{{ record.message.body }}</p>
+  }
+  @if (record.message.audioUrl) {
+    <div class="mt-3">
+      <p class="mb-1 text-sm font-medium">{{ t('details.listen') }}</p>
+      <audio class="w-full" controls preload="none" [src]="record.message.audioUrl"></audio>
+    </div>
+  }
+
+  <h2 class="mt-6 text-xl font-semibold">{{ t('details.purposesHeading') }}</h2>
+  <p class="mt-1 text-sm text-muted-foreground">{{ t('details.purposesIntro') }}</p>
+
+  <ul class="mt-3 space-y-3">
+    @for (purpose of record.purposes; track purpose.purposeCode) {
+      <li class="rounded-xl border bg-card p-4 shadow-sm" [attr.data-purpose]="purpose.purposeCode">
+        <div class="flex items-start justify-between gap-3">
+          <h3 class="font-semibold">{{ purpose.name }}</h3>
+          <app-status-badge [status]="purpose.status" />
+        </div>
+        @if (purpose.description) {
+          <p class="mt-1 text-sm">{{ purpose.description }}</p>
+        }
+        @if (purpose.legalBasis) {
+          <p class="mt-1 text-xs text-muted-foreground">{{ t('purpose.legalBasis', { basis: purpose.legalBasis }) }}</p>
+        }
+        @if (statusDate(purpose); as when) {
+          <p class="mt-1 text-xs text-muted-foreground">{{ when }}</p>
+        }
+
+        @if (canWithdraw(purpose)) {
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm text-muted-foreground">{{ t('purpose.canWithdraw') }}</span>
+            <a
+              z-button
+              zType="destructive"
+              class="h-10 px-4 text-base"
+              [routerLink]="['/consent/withdraw', purpose.purposeCode]"
+            >
+              {{ t('purpose.withdraw') }}
+            </a>
+          </div>
+        } @else if (purpose.status === 'ACTIVE' && !purpose.isWithdrawable) {
+          <p class="mt-3 text-sm text-muted-foreground">{{ t('purpose.required') }}</p>
+        } @else if (purpose.status !== 'ACTIVE') {
+          <p class="mt-3 text-sm text-muted-foreground">{{ t('purpose.giveAgain') }}</p>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (sections().length) {
+    <h2 class="mt-6 text-xl font-semibold">{{ t('details.aboutHeading') }}</h2>
+    <dl class="mt-3 space-y-3 rounded-xl border bg-card p-5 shadow-sm">
+      @for (section of sections(); track section.key) {
+        <div>
+          <dt class="text-sm font-medium text-muted-foreground">{{ t(section.label) }}</dt>
+          <dd class="whitespace-pre-line">{{ section.text }}</dd>
+        </div>
+      }
+    </dl>
+  }
+} @else if (store.error(); as code) {
+  <app-alert class="mt-4" tone="error">{{ i18n.error(code) }}</app-alert>
+  <button z-button zType="outline" class="mt-3 h-10 px-4" (click)="retry()">{{ t('details.retry') }}</button>
+} @else {
+  <p class="mt-4 text-muted-foreground" role="status">{{ t('details.loading') }}</p>
+}
