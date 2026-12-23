@@ -1,5 +1,5 @@
 <div class="flex min-h-dvh flex-col">
-  <header class="bg-primary text-primary-foreground">
+  <header class="bg-primary text-primary-foreground print:hidden">
     <div class="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
       <div class="flex min-w-0 flex-1 items-center gap-3">
         <img src="images/piramal-swasthya.png" alt="" class="size-9 shrink-0 rounded bg-white p-0.5" />
@@ -8,21 +8,45 @@
           <span class="block truncate text-xs opacity-85">{{ t('app.org') }}</span>
         </span>
       </div>
-      <div class="flex shrink-0 rounded-md bg-white/15 p-0.5" role="group" [attr.aria-label]="t('lang.label')">
+      <select
+        class="min-h-9 shrink-0 cursor-pointer rounded-md border border-white/40 bg-white/15 px-2 text-sm font-medium"
+        data-language
+        [attr.aria-label]="t('lang.label')"
+        [value]="i18n.lang()"
+        (change)="setLang($event)"
+      >
         @for (language of languages; track language.code) {
-          <button
-            type="button"
-            class="min-h-9 rounded px-2.5 text-sm font-medium"
-            [class.bg-white]="i18n.lang() === language.code"
-            [class.text-primary]="i18n.lang() === language.code"
-            [attr.aria-pressed]="i18n.lang() === language.code"
-            [attr.lang]="language.code"
-            (click)="i18n.setLang(language.code)"
-          >
+          <option class="text-foreground" [value]="language.code" [attr.lang]="language.code">
             {{ language.nativeName }}
-          </button>
+          </option>
         }
-      </div>
+      </select>
+      @if (portal.consent()) {
+        <button
+          type="button"
+          class="flex size-9 shrink-0 items-center justify-center rounded-md border border-white/40 bg-white/15 hover:bg-white/25"
+          data-download
+          [attr.aria-label]="t('consent.download')"
+          [title]="t('consent.download')"
+          (click)="portal.download()"
+        >
+          <!-- Lucide "download" -->
+          <svg
+            aria-hidden="true"
+            class="size-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+        </button>
+      }
     </div>
   </header>
 
@@ -30,7 +54,7 @@
     <app-portal-page />
   </main>
 
-  <footer class="border-t bg-card">
+  <footer class="border-t bg-card print:hidden">
     <div class="mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
       <button
         type="button"

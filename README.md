@@ -8,6 +8,11 @@ The AMRIT beneficiary consent portal. A beneficiary opens the link from their co
 2. The beneficiary types their 10-digit mobile number. **P1** sends an OTP only if it is the number the consent SMS went to, but always answers the same way, so the page always says "If this number matches our records, an OTP has been sent to it."
 3. They type the 6-digit OTP. **P2** gives a view token, valid for 15 minutes.
 4. **P3** reads the consent with that token, and the page shows it.
+5. The **download icon** in the header (next to the language dropdown, once the consent is open) opens the browser's print window, where the beneficiary picks "Save as PDF". The browser draws the text, so Hindi and Assamese print correctly with no fonts to ship. The PDF leaves out the header, footer and buttons, and the file is named `Consent-<consentId>`.
+
+The heading shows the beneficiary's name from P3's `beneficiaryName` (the full name from identity), for example "Asha Devi Consent", and "Your consent" when it is null.
+
+**Withdraw consent** (red outline) does not withdraw anything yet: Consent-API has no public withdraw call, so it shows how to withdraw today, through staff or the grievance officer.
 
 | Call | Request                                                                                           | Gives                               |
 | ---- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |

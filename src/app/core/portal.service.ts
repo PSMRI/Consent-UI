@@ -60,6 +60,8 @@ export class PortalService {
   /** Epoch ms after which "Send OTP again" is offered. */
   readonly resendAt = this.resendAtState.asReadonly();
   readonly consent = this.consentState.asReadonly();
+  /** When the consent was last downloaded, for the "Downloaded on" line of the PDF. */
+  readonly downloadedAt = signal(new Date().toISOString());
   readonly notice = this.noticeState.asReadonly();
   /** Help is open instead of the current step. */
   readonly showHelp = signal(false);
@@ -159,5 +161,24 @@ export class PortalService {
     this.showHelp.set(false);
     this.stepState.set(step);
     this.document.defaultView?.scrollTo?.(0, 0);
+  }
+
+  /**
+   * Downloads the consent as MMU-UI downloads its case sheet: the browser's print window, where the
+   * beneficiary picks "Save as PDF". The browser draws the text, so Hindi and Assamese come out right
+   * with no fonts to ship. For the moment of printing the title, which becomes the file name, is the
+   * consent ID only: never the phone or the token.
+   */
+  download(): void {
+    const consent = this.consentState();
+    const view = this.document.defaultView;
+    if (!consent || !view) {
+      return;
+    }
+    this.downloadedAt.set(new Date().toISOString());
+    const title = this.document.title;
+    this.document.title = `Consent-${consent.consentId}`;
+    view.addEventListener('afterprint', () => (this.document.title = title), { once: true });
+    view.print();
   }
 }

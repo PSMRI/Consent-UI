@@ -63,7 +63,7 @@ describe('I18nService', () => {
 
   it('switches language, remembers it and sets the page language', () => {
     i18n.setLang('hi');
-    expect(i18n.t('app.title')).toBe('मेरी सहमति');
+    expect(i18n.t('app.title')).toBe('सहमति का विवरण');
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('hi');
     TestBed.tick();
     expect(document.documentElement.lang).toBe('hi');

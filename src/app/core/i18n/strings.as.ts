@@ -24,10 +24,9 @@ import type { Strings } from './strings.en';
 
 /** Assamese UI text. Drafted without a native speaker: have one review it before release. */
 export const AS: Strings = {
-  'app.title': 'মোৰ সন্মতি',
+  'app.title': 'সন্মতিৰ বিৱৰণ',
   'app.org': 'AMRIT · পিৰামল স্বাস্থ্য',
   'nav.help': 'সহায়',
-  'nav.close': 'মোৰ সন্মতি বন্ধ কৰক',
   'lang.label': 'ভাষা',
   'footer.privacy': 'এই সন্মতি আপোনাৰ নে নহয় পৰীক্ষা কৰিবলৈহে আমি আপোনাৰ মোবাইল নম্বৰ ব্যৱহাৰ কৰোঁ।',
 
@@ -67,6 +66,12 @@ export const AS: Strings = {
   'error.reference': 'সহায়ৰ বাবে প্ৰসংগ: {id}',
 
   'consent.heading': 'আপোনাৰ সন্মতি',
+  'consent.headingNamed': '{name}ৰ সন্মতি',
+  'consent.download': 'সন্মতি ডাউনলোড কৰক (PDF)',
+  'consent.downloadedOn': 'ডাউনলোডৰ তাৰিখ: {date}',
+  'consent.withdraw': 'সন্মতি প্ৰত্যাহাৰ কৰক',
+  'consent.withdrawInfo':
+    'অনলাইনত সন্মতি প্ৰত্যাহাৰৰ সুবিধা এতিয়াও উপলব্ধ নহয়। সন্মতি প্ৰত্যাহাৰ কৰিবলৈ পৰৱৰ্তী ভ্ৰমণত কৰ্মচাৰীক কওক বা অভিযোগ বিষয়াৰ সৈতে যোগাযোগ কৰক (সহায় চাওক)।',
   'consent.id': 'সন্মতি ID',
   'consent.givenOn': 'কেতিয়া দিয়া হৈছিল',
   'consent.givenBy': 'কোনে দিছিল',

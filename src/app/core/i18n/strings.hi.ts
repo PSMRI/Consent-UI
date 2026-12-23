@@ -24,10 +24,9 @@ import type { Strings } from './strings.en';
 
 /** Hindi UI text. Have a native speaker review before release. */
 export const HI: Strings = {
-  'app.title': 'मेरी सहमति',
+  'app.title': 'सहमति का विवरण',
   'app.org': 'AMRIT · पीरामल स्वास्थ्य',
   'nav.help': 'सहायता',
-  'nav.close': 'मेरी सहमति बंद करें',
   'lang.label': 'भाषा',
   'footer.privacy': 'आपके मोबाइल नंबर का उपयोग हम केवल यह जाँचने के लिए करते हैं कि यह सहमति आपकी है।',
 
@@ -67,6 +66,12 @@ export const HI: Strings = {
   'error.reference': 'सहायता के लिए संदर्भ: {id}',
 
   'consent.heading': 'आपकी सहमति',
+  'consent.headingNamed': '{name} की सहमति',
+  'consent.download': 'सहमति डाउनलोड करें (PDF)',
+  'consent.downloadedOn': 'डाउनलोड की तारीख: {date}',
+  'consent.withdraw': 'सहमति वापस लें',
+  'consent.withdrawInfo':
+    'ऑनलाइन सहमति वापस लेने की सुविधा अभी उपलब्ध नहीं है। सहमति वापस लेने के लिए अगली विज़िट पर कर्मचारियों से कहें या शिकायत अधिकारी से संपर्क करें (सहायता देखें)।',
   'consent.id': 'सहमति ID',
   'consent.givenOn': 'कब दी गई',
   'consent.givenBy': 'किसने दी',

@@ -23,6 +23,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
+  MOCK_BENEFICIARY_NAME,
   MOCK_CONSENT_ID,
   MOCK_LEGACY_CONSENT_ID,
   MOCK_OTP,
@@ -179,14 +180,27 @@ describe('PortalPage', () => {
     expect(el.textContent).toContain('The notice text for this consent is no longer stored.');
   });
 
-  it('closes the consent and goes back to the number step', async () => {
+  it('names the beneficiary in the heading, and says "Your consent" when there is no name', async () => {
     await open();
     await signIn();
-    Array.from(el.querySelectorAll('button'))
-      .find((b) => b.textContent?.includes('Close my consent'))!
-      .click();
+    expect(el.querySelector('[data-heading]')!.textContent).toContain(`${MOCK_BENEFICIARY_NAME} Consent`);
+    TestBed.resetTestingModule();
+    await open(`?${MOCK_LEGACY_CONSENT_ID}`);
+    await signIn();
+    expect(el.querySelector('[data-heading]')!.textContent!.trim()).toBe('Your consent');
+  });
+
+  it('offers Withdraw consent, which explains how to withdraw and calls no API', async () => {
+    await open();
+    await signIn();
+    const calls = [spyOn(api, 'sendOtp'), spyOn(api, 'verifyOtp'), spyOn(api, 'getConsent')];
+    expect(el.querySelector('[data-withdraw-info]')).toBeNull();
+    const withdraw = el.querySelector<HTMLButtonElement>('[data-withdraw]')!;
+    expect(withdraw.textContent).toContain('Withdraw consent');
+    withdraw.click();
     await settle();
-    expect(el.querySelector('#mobile')).not.toBeNull();
-    expect(el.textContent).toContain('You have closed your consent.');
+    expect(el.querySelector('[data-withdraw-info]')!.textContent).toContain('Online withdrawal is not available yet.');
+    expect(el.querySelector('[data-details]')).not.toBeNull();
+    expect(calls.some((spy) => spy.calls.any())).toBeFalse();
   });
 });

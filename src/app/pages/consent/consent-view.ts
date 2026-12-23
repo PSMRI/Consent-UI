@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import type { ConsentNotice } from '@/core/api/consent.models';
 import { I18nService } from '@/core/i18n/i18n.service';
@@ -51,6 +51,18 @@ export class ConsentView {
   protected readonly t = this.i18n.t;
 
   protected readonly consent = this.portal.consent;
+
+  /**
+   * Withdraw consent shows how to withdraw today (staff or grievance officer): Consent-API has no
+   * public withdraw call yet, so the page does not withdraw anything itself.
+   */
+  protected readonly withdrawInfo = signal(false);
+
+  /** The beneficiary's name when Consent-API sends one, else "Your consent". */
+  protected readonly heading = computed(() => {
+    const name = this.consent()?.beneficiaryName?.trim();
+    return name ? this.t('consent.headingNamed', { name }) : this.t('consent.heading');
+  });
 
   /** The language the notice was shown in: the server's name for it, else from its code. */
   protected readonly language = computed(() => {

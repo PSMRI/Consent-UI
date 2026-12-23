@@ -86,6 +86,8 @@ export interface PublicConsent {
   withdrawalReason: string | null;
   /** The masked number the SMS went to, e.g. ******3210. */
   smsPhone: string | null;
+  /** The beneficiary's full name from identity; null when identity has none yet. */
+  beneficiaryName: string | null;
 }
 
 /**

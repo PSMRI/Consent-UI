@@ -26,7 +26,7 @@ import { I18nService, UI_LANGUAGES } from './core/i18n/i18n.service';
 import { PortalService } from './core/portal.service';
 import { PortalPage } from './pages/portal/portal.page';
 
-/** The shell: header with language switch, the portal, and a footer with Help. */
+/** The shell: header with language dropdown and (with a consent open) Download, the portal, and a footer with Help. */
 @Component({
   selector: 'app-root',
   imports: [PortalPage],
@@ -38,4 +38,8 @@ export class App {
   protected readonly t = this.i18n.t;
   protected readonly portal = inject(PortalService);
   protected readonly languages = UI_LANGUAGES;
+
+  protected setLang(event: Event): void {
+    this.i18n.setLang((event.target as HTMLSelectElement).value);
+  }
 }

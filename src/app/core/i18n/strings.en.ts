@@ -29,10 +29,9 @@
  * sentences, everyday words, no legal or technical terms.
  */
 export const EN = {
-  'app.title': 'My consent',
+  'app.title': 'Consent details',
   'app.org': 'AMRIT · Piramal Swasthya',
   'nav.help': 'Help',
-  'nav.close': 'Close my consent',
   'lang.label': 'Language',
   'footer.privacy': 'We use your mobile number only to check that this consent is yours.',
 
@@ -72,6 +71,12 @@ export const EN = {
   'error.reference': 'Reference for support: {id}',
 
   'consent.heading': 'Your consent',
+  'consent.headingNamed': '{name} Consent',
+  'consent.download': 'Download consent (PDF)',
+  'consent.downloadedOn': 'Downloaded on {date}',
+  'consent.withdraw': 'Withdraw consent',
+  'consent.withdrawInfo':
+    'Online withdrawal is not available yet. To withdraw your consent, ask staff at your next visit or contact the grievance officer (see Help).',
   'consent.id': 'Consent ID',
   'consent.givenOn': 'Given on',
   'consent.givenBy': 'Given by',

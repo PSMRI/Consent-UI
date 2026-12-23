@@ -30,6 +30,8 @@ export const MOCK_CONSENT_ID = '26122212345';
 /** An older consent (UUID ID, imported from paper, notice no longer stored). */
 export const MOCK_LEGACY_CONSENT_ID = '3f2b9c1e-7d4a-4c2e-9b1a-0e5d6f7a8b9c';
 /** The number the consent SMS went to. Any other number "gets" an OTP that never verifies. */
+/** A made-up name; the legacy mock consent has none, to show the fallback heading. */
+export const MOCK_BENEFICIARY_NAME = 'Asha Devi';
 export const MOCK_SMS_PHONE = '9876543210';
 /** The OTP the mock accepts. */
 export const MOCK_OTP = '123456';
@@ -116,6 +118,7 @@ export class MockConsentApi extends ConsentApi {
       ],
       withdrawalReason: null,
       smsPhone: '******3210',
+      beneficiaryName: MOCK_BENEFICIARY_NAME,
     },
     [MOCK_LEGACY_CONSENT_ID]: {
       consentId: MOCK_LEGACY_CONSENT_ID,
@@ -141,6 +144,7 @@ export class MockConsentApi extends ConsentApi {
       ],
       withdrawalReason: null,
       smsPhone: '******3210',
+      beneficiaryName: null,
     },
   };
 

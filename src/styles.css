@@ -118,3 +118,18 @@
       sans-serif;
   }
 }
+
+/* The consent PDF ("Download" opens the print window), as MMU-UI prints its case sheet. */
+@media print {
+  body {
+    background: white;
+    font-size: 14px;
+  }
+  @page {
+    margin: 1.3cm;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
